@@ -23,6 +23,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     private int _payrollYear = IndiaTime.Today.Year;
     private int _payrollMonth = IndiaTime.Today.Month;
     private PayrollRunDto? _selectedRun;
+    private bool _isInitializing;
     private EmployeeListItemDto? _reviewFilterEmployee;
     private string _attendanceReviewSummary = "Select Year & Month and click 'Load Month Attendance' to review daily employee attendance before generating payroll.";
 
@@ -94,7 +95,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public PayrollRunDto? SelectedRun
     {
         get => _selectedRun;
-        set { if (SetProperty(ref _selectedRun, value)) _ = LoadRunDetailsAsync(); }
+        set { if (SetProperty(ref _selectedRun, value) && !_isInitializing) _ = LoadRunDetailsAsync(); }
     }
 
     public EmployeeListItemDto? SelectedEmployee { get => _selectedEmployee; set => SetProperty(ref _selectedEmployee, value); }
@@ -137,6 +138,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     {
         if (!_session.IsAuthenticated) return;
         IsBusy = true;
+        _isInitializing = true;
         try
         {
             var uid = RequireCurrentUserId(_session);
@@ -150,9 +152,11 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             SalaryAssignments.Clear();
             try { foreach (var s in await _payrollService.GetSalaryAssignmentsAsync(uid)) SalaryAssignments.Add(s); } catch { }
 
+            var previousRunId = SelectedRun?.PayrollRunId;
             PayrollRuns.Clear();
             try { foreach (var r in await _payrollService.GetPayrollRunsAsync(uid)) PayrollRuns.Add(r); } catch { }
-            SelectedRun ??= PayrollRuns.FirstOrDefault();
+            SelectedRun = (previousRunId.HasValue ? PayrollRuns.FirstOrDefault(r => r.PayrollRunId == previousRunId.Value) : null)
+                ?? PayrollRuns.FirstOrDefault();
 
             StatutoryConfigs.Clear();
             try { foreach (var sc in await _payrollService.GetStatutoryConfigsAsync(uid)) StatutoryConfigs.Add(sc); } catch { }
@@ -163,13 +167,15 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             Payslips.Clear();
             try { foreach (var p in await _payslipService.GetPayslipsAsync(uid)) Payslips.Add(p); } catch { }
 
+            await LoadRunDetailsAsync();
+
             if (CanViewPayroll)
             {
                 await LoadAttendanceReviewAsync();
             }
         }
         catch (Exception ex) { OnErr(ex); }
-        finally { IsBusy = false; }
+        finally { _isInitializing = false; IsBusy = false; }
     }
 
     private async Task OpenAndLoadAttendanceReviewAsync()

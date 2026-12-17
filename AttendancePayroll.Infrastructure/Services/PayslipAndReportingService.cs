@@ -50,7 +50,10 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
 
         foreach (var detail in run.Details)
         {
-            var existing = await _db.Payslips.FirstOrDefaultAsync(p => p.PayrollDetailId == detail.PayrollDetailId, ct);
+            var payslipNumber = $"PS-{run.Year}{run.Month:D2}-{detail.Employee.EmployeeCode}";
+            var existing = await _db.Payslips.FirstOrDefaultAsync(
+                p => p.PayrollDetailId == detail.PayrollDetailId || p.PayslipNumber == payslipNumber, ct);
+
             if (existing is null)
             {
                 existing = new Payslip
@@ -60,7 +63,7 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
                     EmployeeId = detail.EmployeeId,
                     Year = run.Year,
                     Month = run.Month,
-                    PayslipNumber = $"PS-{run.Year}{run.Month:D2}-{detail.Employee.EmployeeCode}",
+                    PayslipNumber = payslipNumber,
                     GrossSalary = detail.GrossEarnings,
                     TotalDeductions = detail.TotalDeductions,
                     NetSalary = detail.NetSalary,
@@ -73,6 +76,17 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
                 await _notifications.CreateAsync(detail.Employee.UserId, NotificationCategory.Payslip,
                     $"Payslip Available ({run.Year}-{run.Month:D2})",
                     $"Your payslip {existing.PayslipNumber} (Net Pay: {existing.NetSalary:N2}) is ready to download.", ct);
+            }
+            else
+            {
+                // Update existing payslip cleanly when payroll is unlocked & re-processed for the same month
+                existing.PayrollDetailId = detail.PayrollDetailId;
+                existing.GrossSalary = detail.GrossEarnings;
+                existing.TotalDeductions = detail.TotalDeductions;
+                existing.NetSalary = detail.NetSalary;
+                existing.AmountInWords = NumberToIndianWords(detail.NetSalary);
+                existing.GeneratedAtUtc = DateTime.UtcNow;
+                existing.GeneratedBy = actingUserId;
             }
 
             generated.Add(new PayslipDto(

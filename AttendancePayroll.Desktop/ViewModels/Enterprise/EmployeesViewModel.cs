@@ -88,7 +88,7 @@ public sealed class EmployeesViewModel : BaseViewModel
                 ((AuthorizedAsyncRelayCommand)MarkResignedCommand).RaiseCanExecuteChanged();
                 ((AuthorizedAsyncRelayCommand)MarkTerminatedCommand).RaiseCanExecuteChanged();
                 ((AuthorizedAsyncRelayCommand)MarkRejoinedCommand).RaiseCanExecuteChanged();
-                _ = LoadSelectedProfileAsync();
+                if (!IsBusy) _ = LoadSelectedProfileAsync();
             }
         }
     }
