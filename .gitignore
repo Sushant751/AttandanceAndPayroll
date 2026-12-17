@@ -1,0 +1,29 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Installer build outputs & binaries
+Installer/Publish/
+Installer/Staging/
+Installer/*.exe
+Installer/*.zip
+
+# Logs & local database backups
+logs/
+*.log
+*.bak
+*.mdf
+*.ldf
+
+# OS files
+Thumbs.db
+.DS_Store

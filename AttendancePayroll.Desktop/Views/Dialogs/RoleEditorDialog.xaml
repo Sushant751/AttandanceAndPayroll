@@ -1,0 +1,30 @@
+<Window x:Class="AttendancePayroll.Desktop.Views.Dialogs.RoleEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+        Title="Role Details"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource CardBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="HeaderText" Text="Create Custom Role" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,4" />
+        <TextBlock Text="Define role name, description, and active state." Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,18" />
+
+        <TextBlock Text="Role Name *" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox x:Name="RoleNameBox" behaviors:PlaceholderHelper.Placeholder="e.g. HR Manager, Payroll Officer" Style="{StaticResource FluentTextBoxStyle}" Margin="0,0,0,12" />
+
+        <TextBlock Text="Description" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox x:Name="DescriptionBox" behaviors:PlaceholderHelper.Placeholder="Describe responsibilities for this role..." Style="{StaticResource FluentTextBoxStyle}" Height="80" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Padding="10,8" Margin="0,0,0,12" />
+
+        <CheckBox x:Name="ActiveCheckBox" Content="Role Active" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,14" />
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
+            <Button Content="Save Role" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

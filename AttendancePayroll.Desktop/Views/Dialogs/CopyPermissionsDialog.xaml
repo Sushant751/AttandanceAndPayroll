@@ -1,0 +1,22 @@
+<Window x:Class="AttendancePayroll.Desktop.Views.Dialogs.CopyPermissionsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Copy Role Permissions"
+        Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource CardBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="HeaderText" Text="Copy Permissions" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,4" />
+        <TextBlock Text="Select a source role whose permissions will be copied to this role." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,18" />
+
+        <TextBlock Text="Source Role *" Style="{StaticResource FieldLabelStyle}" />
+        <ComboBox x:Name="SourceRoleCombo" DisplayMemberPath="Name" SelectedValuePath="RoleId" Padding="10,7" Margin="0,0,0,18" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
+            <Button Content="Copy Permissions" Style="{StaticResource PrimaryButtonStyle}" Click="Copy_Click" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

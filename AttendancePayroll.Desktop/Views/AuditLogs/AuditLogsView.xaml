@@ -1,0 +1,88 @@
+<UserControl x:Class="AttendancePayroll.Desktop.Views.AuditLogs.AuditLogsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+             FontFamily="{StaticResource AppFontFamily}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Audit Logs" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Immutable security and administrative audit trail. Passwords and secrets are never recorded." Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Export to Excel (.xlsx)" Style="{StaticResource PrimaryButtonStyle}"
+                    Command="{Binding ExportExcelCommand}"
+                    Visibility="{Binding CanExport, Converter={StaticResource BoolToVis}}"
+                    VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource FluentCardStyle}" Padding="14" Margin="0,0,0,14">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <DatePicker SelectedDate="{Binding FromDate}" Width="125" Margin="0,0,8,0" ToolTip="From Date" />
+                <DatePicker SelectedDate="{Binding ToDate}" Width="125" Margin="0,0,8,0" ToolTip="To Date" />
+                <ComboBox Width="135" ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" DisplayMemberPath="Username" Padding="6,5" Margin="0,0,8,0" />
+                <ComboBox Width="125" ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}" Padding="6,5" Margin="0,0,8,0" />
+                <ComboBox Width="145" ItemsSource="{Binding Actions}" SelectedItem="{Binding SelectedAction}" Padding="6,5" Margin="0,0,8,0" />
+                <TextBox Width="170" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Search audit logs..." ToolTip="Search description or entity" Margin="0,0,8,0" />
+                <Button Content="Filter" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SearchCommand}" Margin="0,0,6,0" />
+                <Button Content="Clear" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearFiltersCommand}" />
+            </WrapPanel>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="0">
+            <DataGrid ItemsSource="{Binding Logs}" SelectedItem="{Binding SelectedLog}" Style="{StaticResource FluentDataGridStyle}" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Timestamp" Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocal}}" Width="145" />
+                    <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="120" />
+                    <DataGridTextColumn Header="Module" Binding="{Binding Module}" Width="110" />
+                    <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="145" />
+                    <DataGridTextColumn Header="Entity" Binding="{Binding EntityName}" Width="105" />
+                    <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+                    <DataGridTextColumn Header="Machine" Binding="{Binding MachineName}" Width="125" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- Detail Diff Preview -->
+        <Border Grid.Row="3" Style="{StaticResource FluentCardStyle}" Padding="12" Margin="0,10,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Old Values" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Text="{Binding SelectedLog.OldValues, TargetNullValue='—'}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="New Values" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Text="{Binding SelectedLog.NewValues, TargetNullValue='—'}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="4" Margin="0,10,0,0">
+            <TextBlock Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center">
+                <Run Text="Page " /><Run Text="{Binding PageNumber, Mode=OneWay}" FontWeight="SemiBold" />
+                <Run Text=" of " /><Run Text="{Binding TotalPages, Mode=OneWay}" FontWeight="SemiBold" />
+                <Run Text=" (" /><Run Text="{Binding TotalCount, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" records)" />
+            </TextBlock>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Previous" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding PreviousPageCommand}" Margin="0,0,8,0" />
+                <Button Content="Next" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NextPageCommand}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

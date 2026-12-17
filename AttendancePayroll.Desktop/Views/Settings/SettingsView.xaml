@@ -1,0 +1,94 @@
+<UserControl x:Class="AttendancePayroll.Desktop.Views.Settings.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+             FontFamily="{StaticResource AppFontFamily}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,4,16">
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="System Settings" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Text="Configure organization branding, Fluent theme, session policies, and password security rules." Style="{StaticResource CaptionTextStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+                    <Button Content="Save Settings" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveSettingsCommand}" Visibility="{Binding CanConfigure, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Database Connection Status Card -->
+            <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="SQL Server Database Connection" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                            <Border CornerRadius="4" Padding="8,2" Margin="12,0,0,0" Background="{DynamicResource SuccessSoftBrush}" Visibility="{Binding IsDatabaseConnected, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Connected" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                            </Border>
+                            <Border CornerRadius="4" Padding="8,2" Margin="12,0,0,0" Background="{DynamicResource DangerSoftBrush}" Visibility="{Binding IsDatabaseConnected, Converter={StaticResource InvBoolToVis}}">
+                                <TextBlock Text="Disconnected" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource CaptionTextStyle}">
+                            <Run Text="Server: " /><Run Text="{Binding DatabaseStatus.ServerName, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="  •  Database: " /><Run Text="{Binding DatabaseStatus.DatabaseName, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="  •  Credentials are stored securely outside editable settings." />
+                        </TextBlock>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Test Connection" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding TestConnectionCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Settings List -->
+            <Border Style="{StaticResource FluentCardStyle}">
+                <ItemsControl ItemsSource="{Binding Settings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="280" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding Category}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+
+                                    <StackPanel Grid.Column="1" Margin="8,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <Grid Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBox Text="{Binding SettingValue, UpdateSourceTrigger=PropertyChanged}"
+                                                 behaviors:PlaceholderHelper.Placeholder="Enter setting value"
+                                                 Style="{StaticResource FluentTextBoxStyle}"
+                                                 IsEnabled="{Binding IsReadOnly, Converter={StaticResource InvBool}}"
+                                                 Visibility="{Binding IsStandardText, Converter={StaticResource BoolToVis}}" />
+                                        <ComboBox ItemsSource="{Binding ThemeOptions}"
+                                                  SelectedItem="{Binding SettingValue}"
+                                                  Padding="10,7"
+                                                  Visibility="{Binding IsThemeSetting, Converter={StaticResource BoolToVis}}" />
+                                        <CheckBox Content="Enabled"
+                                                  IsChecked="{Binding BoolValue}"
+                                                  IsEnabled="{Binding IsReadOnly, Converter={StaticResource InvBool}}"
+                                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                                  Visibility="{Binding IsBoolean, Converter={StaticResource BoolToVis}}" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

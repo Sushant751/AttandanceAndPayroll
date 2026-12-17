@@ -1,0 +1,147 @@
+<UserControl x:Class="AttendancePayroll.Desktop.Views.Dashboard.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource AppFontFamily}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,4,16">
+            <!-- Top Row: Welcome + Quick Actions -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding CurrentUserFullName, StringFormat='Welcome back, {0}'}" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0">
+                        <Run Text="Signed in as " />
+                        <Run Text="{Binding CurrentUserUsername, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text=" • Roles: " />
+                        <Run Text="{Binding CurrentUserRoles, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="My Leaves" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="LEAVE" Visibility="{Binding CanViewLeaves, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                    <Button Content="My Payslips" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="PAYSLIPS" Visibility="{Binding CanViewPayslips, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                    <Button Content="Users" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="USERS" Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                    <Button Content="Roles" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ROLES" Visibility="{Binding CanManageRoles, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                    <Button Content="Permissions" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="PERMISSIONS" Visibility="{Binding CanManagePermissions, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                    <Button Content="Refresh" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Self-Service Manual Punch IN / Punch OUT Card -->
+            <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="My Attendance Today — Manual Punch IN / Punch OUT" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="{Binding SelfPunchSummaryText}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,16,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Punch IN" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PunchInCommand}" MinWidth="105" Margin="0,0,10,0" />
+                        <Button Content="Punch OUT" Style="{StaticResource DangerButtonStyle}" Command="{Binding PunchOutCommand}" MinWidth="105" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Admin-Only KPI Cards & System Activity -->
+            <StackPanel Visibility="{Binding IsAdminDashboard, Converter={StaticResource BoolToVis}}">
+            <!-- KPI Cards Grid -->
+            <UniformGrid Columns="6" Margin="0,0,0,18">
+                <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Total Users" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding TotalUsers}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Active Users" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding ActiveUsers}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Inactive Users" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding InactiveUsers}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Locked Users" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding LockedUsers}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Total Roles" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding TotalRoles}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Logins (24h)" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding RecentLoginsCount}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource InfoBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Activity + Logins Split -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Recent User Activity" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+                        <DataGrid ItemsSource="{Binding RecentActivity}" Style="{StaticResource FluentDataGridStyle}" MaxHeight="280">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Time" Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocal}, ConverterParameter='MM-dd HH:mm'}" Width="100" />
+                                <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="105" />
+                                <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="125" />
+                                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource FluentCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Recent Login History" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+                        <DataGrid ItemsSource="{Binding RecentLogins}" Style="{StaticResource FluentDataGridStyle}" MaxHeight="280">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Time" Binding="{Binding LoginTimeUtc, Converter={StaticResource UtcToLocal}, ConverterParameter='MM-dd HH:mm'}" Width="100" />
+                                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="110" />
+                                <DataGridTextColumn Header="Machine" Binding="{Binding MachineName}" Width="115" />
+                                <DataGridTextColumn Header="Success" Binding="{Binding Success}" Width="70" />
+                                <DataGridTextColumn Header="Details" Binding="{Binding FailureReason}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Latest System Changes -->
+            <Border Style="{StaticResource FluentCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Latest System Configuration Changes" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+                    <DataGrid ItemsSource="{Binding LatestSystemChanges}" Style="{StaticResource FluentDataGridStyle}" MaxHeight="200">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Timestamp" Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocal}}" Width="150" />
+                            <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="130" />
+                            <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="150" />
+                            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,83 @@
+<UserControl x:Class="AttendancePayroll.Desktop.Views.Enterprise.ReportsOperationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+             FontFamily="{StaticResource AppFontFamily}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Reports, Notifications &amp; Database Backup" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Export attendance, payroll, statutory, and biometric reports to Excel/PDF, review notifications, and manage verified SQL Server backups." Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+            <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+            <!-- REPORTS -->
+            <TabItem Header="Reports &amp; Analytics" Padding="14,8" Visibility="{Binding CanViewReports, Converter={StaticResource BoolToVis}}">
+                <StackPanel Margin="18">
+                    <TextBlock Text="Select Report &amp; Period" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+                    <WrapPanel Margin="0,0,0,16">
+                        <ComboBox Width="320" ItemsSource="{Binding ReportTypes}" SelectedItem="{Binding SelectedReport}" Padding="10,7" Margin="0,0,10,6" />
+                        <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding ReportYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" ToolTip="Year" Margin="0,0,8,6" />
+                        <TextBox Width="70" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding ReportMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Month" ToolTip="Month" Margin="0,0,10,6" />
+                        <Button Content="Export Excel (.xlsx)" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExportExcelCommand}" Margin="0,0,8,6" />
+                        <Button Content="Export PDF (.pdf)" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportPdfCommand}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <Border Background="{DynamicResource InfoSoftBrush}" CornerRadius="6" Padding="14,10">
+                        <TextBlock Text="{Binding ReportPreviewSummary}" Foreground="{DynamicResource InfoBrush}" FontSize="13" />
+                    </Border>
+                </StackPanel>
+            </TabItem>
+
+            <!-- NOTIFICATIONS -->
+            <TabItem Header="Notification Center" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button Content="Mark All as Read" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MarkAllReadCommand}" HorizontalAlignment="Right" Margin="0,0,0,10" />
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Notifications}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Time" Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocal}}" Width="145" />
+                            <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="105" />
+                            <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="210" />
+                            <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="*" />
+                            <DataGridTextColumn Header="Read" Binding="{Binding IsRead}" Width="65" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- BACKUP & RESTORE -->
+            <TabItem Header="Database Backup &amp; Restore" Padding="14,8" Visibility="{Binding CanViewBackup, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,12">
+                        <Button Content="Create Verified Backup (.bak)" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateBackupCommand}" Margin="0,0,10,0" />
+                        <Button Content="Restore from Backup..." Style="{StaticResource DangerButtonStyle}" Command="{Binding RestoreBackupCommand}" />
+                    </WrapPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Backups}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Timestamp" Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocal}}" Width="145" />
+                            <DataGridTextColumn Header="Database" Binding="{Binding DatabaseName}" Width="145" />
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+                            <DataGridTextColumn Header="Verified" Binding="{Binding IsVerified}" Width="75" />
+                            <DataGridTextColumn Header="Size (Bytes)" Binding="{Binding FileSizeBytes, StringFormat='N0'}" Width="115" />
+                            <DataGridTextColumn Header="Backup Path" Binding="{Binding BackupFilePath}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

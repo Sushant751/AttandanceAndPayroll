@@ -1,0 +1,66 @@
+<Window x:Class="AttendancePayroll.Desktop.Views.Dialogs.UserEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+        Title="User Details"
+        Width="520" SizeToContent="Height" MaxHeight="720"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+    <Border Padding="24" Background="{DynamicResource CardBackgroundBrush}">
+        <StackPanel>
+            <TextBlock x:Name="TitleText" Text="Add New User" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,4" />
+            <TextBlock Text="Configure user account details and assigned roles." Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,18" />
+
+            <TextBlock Text="Username *" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox x:Name="UsernameBox" behaviors:PlaceholderHelper.Placeholder="e.g. john.doe" Style="{StaticResource FluentTextBoxStyle}" Margin="0,0,0,12" />
+
+            <TextBlock Text="Full Name *" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox x:Name="FullNameBox" behaviors:PlaceholderHelper.Placeholder="Enter full name" Style="{StaticResource FluentTextBoxStyle}" Margin="0,0,0,12" />
+
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Email Address *" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="EmailBox" behaviors:PlaceholderHelper.Placeholder="user@company.com" Style="{StaticResource FluentTextBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Mobile" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="MobileBox" behaviors:PlaceholderHelper.Placeholder="e.g. 9876543210" Style="{StaticResource FluentTextBoxStyle}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel x:Name="PasswordSection" Margin="0,0,0,12">
+                <TextBlock Text="Initial Password *" Style="{StaticResource FieldLabelStyle}" />
+                <PasswordBox x:Name="PasswordBox" behaviors:PlaceholderHelper.Placeholder="Enter strong initial password" Style="{StaticResource FluentPasswordBoxStyle}" />
+            </StackPanel>
+
+            <TextBlock Text="Assigned Roles *" Style="{StaticResource FieldLabelStyle}" />
+            <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,12" MaxHeight="140">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="RolesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,3" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <CheckBox x:Name="ActiveCheckBox" Content="Account Active" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,14" />
+
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
+                <Button Content="Save User" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" IsDefault="True" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

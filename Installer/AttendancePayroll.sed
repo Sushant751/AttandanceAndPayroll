@@ -1,0 +1,32 @@
+[Version]
+Class=IEXPRESS
+SEDVersion=3
+[Options]
+PackagePurpose=InstallApp
+ShowInstallProgramWindow=1
+HideExtractAnimation=0
+UseLongFileName=1
+InsideCompressed=0
+CAB_FixedSize=0
+CAB_ResvCodeSigning=0
+RebootMode=N
+InstallPrompt=
+DisplayLicense=
+FinishMessage=
+TargetName=D:\Attando\Installer\AttendancePayroll-Setup-2.0.0.exe
+FriendlyName=Attendance & Payroll Management System 2.0.0 Setup
+AppLaunched=cmd.exe /c RunInstaller.cmd
+PostInstallCmd=<None>
+AdminQuietInstCmd=
+UserQuietInstCmd=
+SourceFiles=SourceFiles
+[Strings]
+FILE0="AttendancePayroll.zip"
+FILE1="Install-AttendancePayroll.ps1"
+FILE2="RunInstaller.cmd"
+[SourceFiles]
+SourceFiles0=D:\Attando\Installer\Staging\
+[SourceFiles0]
+%FILE0%=
+%FILE1%=
+%FILE2%=

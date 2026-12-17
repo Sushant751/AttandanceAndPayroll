@@ -1,0 +1,222 @@
+﻿<Window x:Class="AttendancePayroll.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:setupViews="clr-namespace:AttendancePayroll.Desktop.Views.Setup"
+        xmlns:loginViews="clr-namespace:AttendancePayroll.Desktop.Views.Login"
+        xmlns:dashViews="clr-namespace:AttendancePayroll.Desktop.Views.Dashboard"
+        xmlns:userViews="clr-namespace:AttendancePayroll.Desktop.Views.Users"
+        xmlns:roleViews="clr-namespace:AttendancePayroll.Desktop.Views.Roles"
+        xmlns:permViews="clr-namespace:AttendancePayroll.Desktop.Views.Permissions"
+        xmlns:auditViews="clr-namespace:AttendancePayroll.Desktop.Views.AuditLogs"
+        xmlns:setViews="clr-namespace:AttendancePayroll.Desktop.Views.Settings"
+        xmlns:entViews="clr-namespace:AttendancePayroll.Desktop.Views.Enterprise"
+        xmlns:dashVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Dashboard"
+        xmlns:userVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Users"
+        xmlns:roleVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Roles"
+        xmlns:permVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Permissions"
+        xmlns:auditVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.AuditLogs"
+        xmlns:setVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Settings"
+        xmlns:entVm="clr-namespace:AttendancePayroll.Desktop.ViewModels.Enterprise"
+        Title="{Binding ApplicationTitle}"
+        Icon="pack://application:,,,/Resources/app-logo.ico"
+        Width="1360" Height="840"
+        MinWidth="1024" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type dashVm:DashboardViewModel}">
+            <dashViews:DashboardView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type userVm:UsersViewModel}">
+            <userViews:UsersView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type roleVm:RolesViewModel}">
+            <roleViews:RolesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type permVm:PermissionsViewModel}">
+            <permViews:PermissionsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type auditVm:AuditLogsViewModel}">
+            <auditViews:AuditLogsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type auditVm:LoginHistoryViewModel}">
+            <auditViews:LoginHistoryView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type setVm:SettingsViewModel}">
+            <setViews:SettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:OrganizationViewModel}">
+            <entViews:OrganizationView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:EmployeesViewModel}">
+            <entViews:EmployeesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:ShiftsLeavesViewModel}">
+            <entViews:ShiftsLeavesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:BiometricAttendanceViewModel}">
+            <entViews:BiometricAttendanceView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:PayrollLoansViewModel}">
+            <entViews:PayrollLoansView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type entVm:ReportsOperationsViewModel}">
+            <entViews:ReportsOperationsView />
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <!-- Mode 1: First-Time Setup -->
+        <setupViews:FirstRunSetupView DataContext="{Binding SetupViewModel}"
+                                      Visibility="{Binding DataContext.IsSetupMode, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+
+        <!-- Mode 2: Login -->
+        <loginViews:LoginView DataContext="{Binding LoginViewModel}"
+                              Visibility="{Binding DataContext.IsLoginMode, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+
+        <!-- Mode 3: Enterprise Fluent Workspace -->
+        <Grid Visibility="{Binding IsWorkspaceMode, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="248" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT FLUENT SIDEBAR -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel Margin="14,18">
+                    <!-- App Brand Logo -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,22">
+                        <Image Source="pack://application:,,,/Resources/app-logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Attendance &amp; Payroll" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="{Binding CompanyName}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Bottom Footer Actions -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                            <StackPanel>
+                                <Button Content="Toggle Light / Dark" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleThemeCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6" />
+                                <Button Content="Change Password" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ChangePasswordCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6" />
+                                <Button Content="Sign Out" Style="{StaticResource DangerButtonStyle}" Command="{Binding LogoutCommand}" HorizontalContentAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Dynamic Permission-Filtered Navigation -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding NavigationItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding ModuleCode}"
+                                            Cursor="Hand"
+                                            Margin="0,0,0,4"
+                                            BorderThickness="0"
+                                            HorizontalContentAlignment="Stretch">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="NavBd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="12,10">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="26" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding IconGlyph}" FontFamily="{StaticResource IconFontFamily}" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
+                                                                </Trigger>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}" />
+                                                                </DataTrigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- MAIN RIGHT AREA -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="62" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- TOP HEADER BAR -->
+                <Border Grid.Row="0"
+                        Background="{DynamicResource HeaderBackgroundBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="24,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="{Binding CurrentPageTitle}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding CurrentUserDisplayName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Right" />
+                                <TextBlock Text="{Binding CurrentUserRoleBadge}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                            </StackPanel>
+                            <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource AccentBrush}">
+                                <TextBlock Text="{Binding CurrentUserInitials}" Foreground="White" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ACTIVE MODULE CONTENT -->
+                <ContentControl Grid.Row="1" Content="{Binding CurrentModuleViewModel}" Margin="24,20" />
+            </Grid>
+        </Grid>
+
+        <!-- TOAST NOTIFICATIONS OVERLAY -->
+        <ItemsControl ItemsSource="{Binding Notifications.Notifications}"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom"
+                      Margin="0,0,22,22"
+                      IsHitTestVisible="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{Binding Severity, Converter={StaticResource SeverityBrush}}"
+                            BorderThickness="4,1,1,1"
+                            CornerRadius="8"
+                            Padding="14,10"
+                            Margin="0,0,0,8"
+                            Width="340">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{Binding Severity, Converter={StaticResource SeverityBrush}}" />
+                            <TextBlock Text="{Binding Message}" FontSize="12.5" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+</Window>

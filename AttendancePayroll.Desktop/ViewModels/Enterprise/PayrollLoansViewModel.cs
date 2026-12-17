@@ -1,0 +1,307 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using AttendancePayroll.Application.DTOs;
+using AttendancePayroll.Application.Interfaces;
+using AttendancePayroll.Desktop.Services;
+using AttendancePayroll.Domain.Constants;
+using AttendancePayroll.Domain.Enums;
+using Microsoft.Win32;
+
+namespace AttendancePayroll.Desktop.ViewModels.Enterprise;
+
+public sealed class PayrollLoansViewModel : BaseViewModel
+{
+    private readonly IPayrollService _payrollService;
+    private readonly IAttendanceService _attendanceService;
+    private readonly ILoanService _loanService;
+    private readonly IPayslipService _payslipService;
+    private readonly IOrganizationService _orgService;
+    private readonly IEmployeeService _empService;
+    private readonly ISessionContext _session;
+    private readonly NotificationService _notifications;
+
+    private int _payrollYear = IndiaTime.Today.Year;
+    private int _payrollMonth = IndiaTime.Today.Month;
+    private PayrollRunDto? _selectedRun;
+    private EmployeeListItemDto? _reviewFilterEmployee;
+    private string _attendanceReviewSummary = "Select Year & Month and click 'Load Month Attendance' to review daily employee attendance before generating payroll.";
+
+    // Salary Assignment form (PF, ESI, PT are optional and NOT mandatory)
+    private EmployeeListItemDto? _selectedEmployee;
+    private decimal _basicSalary = 25000m;
+    private decimal _hraAmount = 10000m;
+    private decimal _conveyance = 1600m;
+    private decimal _medical = 1250m;
+    private decimal _special = 7150m;
+    private bool _isPfApplicable;
+    private bool _isEsiApplicable;
+    private bool _isPtApplicable;
+    private string _stateForPt = string.Empty;
+
+    // Loan form
+    private decimal _loanAmount = 50000m;
+    private decimal _loanInterest = 0m;
+    private int _loanTenure = 10;
+
+    public PayrollLoansViewModel(
+        IPayrollService payrollService,
+        IAttendanceService attendanceService,
+        ILoanService loanService,
+        IPayslipService payslipService,
+        IOrganizationService orgService,
+        IEmployeeService empService,
+        ISessionContext session,
+        NotificationService notifications)
+    {
+        _payrollService = payrollService;
+        _attendanceService = attendanceService;
+        _loanService = loanService;
+        _payslipService = payslipService;
+        _orgService = orgService;
+        _empService = empService;
+        _session = session;
+        _notifications = notifications;
+
+        RefreshCommand = new AsyncRelayCommand(InitializeAsync, () => !IsBusy, OnErr);
+        ReviewMonthAttendanceCommand = new AsyncRelayCommand(OpenAndLoadAttendanceReviewAsync, () => !IsBusy, OnErr);
+        LoadAttendanceReviewCommand = new AsyncRelayCommand(LoadAttendanceReviewAsync, () => !IsBusy, OnErr);
+        ClearAttendanceFilterCommand = new AsyncRelayCommand(async () => { ReviewFilterEmployee = null; await LoadAttendanceReviewAsync(); }, () => !IsBusy, OnErr);
+        GoToPayrollRunsCommand = new RelayCommand(() => SelectedTabIndex = 1);
+        SaveSalaryCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, SaveSalaryAsync, onError: OnErr);
+        ProcessPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, ProcessPayrollAsync, onError: OnErr);
+        ApprovePayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollApprove, ApprovePayrollAsync, onError: OnErr);
+        LockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollLock, LockPayrollAsync, onError: OnErr);
+        UnlockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollReopen, UnlockPayrollAsync, onError: OnErr);
+        GeneratePayslipsCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, GeneratePayslipsAsync, onError: OnErr);
+        DownloadPayslipPdfCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, DownloadPayslipPdfAsync, onError: OnErr);
+        CreateLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanAdd, CreateLoanAsync, onError: OnErr);
+        DisburseLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanApprove, DisburseLoanAsync, onError: OnErr);
+    }
+
+    public ObservableCollection<EmployeeListItemDto> Employees { get; } = new();
+    public ObservableCollection<AttendanceRecordDto> ReviewAttendanceRecords { get; } = new();
+    public ObservableCollection<EmployeeSalaryAssignmentDto> SalaryAssignments { get; } = new();
+    public ObservableCollection<PayrollRunDto> PayrollRuns { get; } = new();
+    public ObservableCollection<PayrollDetailDto> PayrollDetails { get; } = new();
+    public ObservableCollection<StatutoryConfigDto> StatutoryConfigs { get; } = new();
+    public ObservableCollection<EmployeeLoanDto> Loans { get; } = new();
+    public ObservableCollection<PayslipDto> Payslips { get; } = new();
+
+    public int PayrollYear { get => _payrollYear; set => SetProperty(ref _payrollYear, value); }
+    public int PayrollMonth { get => _payrollMonth; set => SetProperty(ref _payrollMonth, value); }
+    public EmployeeListItemDto? ReviewFilterEmployee { get => _reviewFilterEmployee; set => SetProperty(ref _reviewFilterEmployee, value); }
+    public string AttendanceReviewSummary { get => _attendanceReviewSummary; private set => SetProperty(ref _attendanceReviewSummary, value); }
+    public PayrollRunDto? SelectedRun
+    {
+        get => _selectedRun;
+        set { if (SetProperty(ref _selectedRun, value)) _ = LoadRunDetailsAsync(); }
+    }
+
+    public EmployeeListItemDto? SelectedEmployee { get => _selectedEmployee; set => SetProperty(ref _selectedEmployee, value); }
+    public decimal BasicSalary { get => _basicSalary; set => SetProperty(ref _basicSalary, value); }
+    public decimal HraAmount { get => _hraAmount; set => SetProperty(ref _hraAmount, value); }
+    public decimal Conveyance { get => _conveyance; set => SetProperty(ref _conveyance, value); }
+    public decimal Medical { get => _medical; set => SetProperty(ref _medical, value); }
+    public decimal Special { get => _special; set => SetProperty(ref _special, value); }
+    public bool IsPfApplicable { get => _isPfApplicable; set => SetProperty(ref _isPfApplicable, value); }
+    public bool IsEsiApplicable { get => _isEsiApplicable; set => SetProperty(ref _isEsiApplicable, value); }
+    public bool IsPtApplicable { get => _isPtApplicable; set => SetProperty(ref _isPtApplicable, value); }
+    public string StateForPt { get => _stateForPt; set => SetProperty(ref _stateForPt, value); }
+
+    public decimal LoanAmount { get => _loanAmount; set => SetProperty(ref _loanAmount, value); }
+    public decimal LoanInterest { get => _loanInterest; set => SetProperty(ref _loanInterest, value); }
+    public int LoanTenure { get => _loanTenure; set => SetProperty(ref _loanTenure, value); }
+
+    private int _selectedTabIndex;
+    public int SelectedTabIndex { get => _selectedTabIndex; set => SetProperty(ref _selectedTabIndex, value); }
+    public bool CanViewPayroll => HasPerm(PermissionCodes.PayrollView);
+    public bool CanViewLoans => HasPerm(PermissionCodes.LoanView);
+    private bool HasPerm(string code) => _session.CurrentUser is { } u && (u.IsDeveloperAdmin || u.Permissions.Contains(code));
+
+    public ICommand RefreshCommand { get; }
+    public ICommand ReviewMonthAttendanceCommand { get; }
+    public ICommand LoadAttendanceReviewCommand { get; }
+    public ICommand ClearAttendanceFilterCommand { get; }
+    public ICommand GoToPayrollRunsCommand { get; }
+    public ICommand SaveSalaryCommand { get; }
+    public ICommand ProcessPayrollCommand { get; }
+    public ICommand ApprovePayrollCommand { get; }
+    public ICommand LockPayrollCommand { get; }
+    public ICommand UnlockPayrollCommand { get; }
+    public ICommand GeneratePayslipsCommand { get; }
+    public ICommand DownloadPayslipPdfCommand { get; }
+    public ICommand CreateLoanCommand { get; }
+    public ICommand DisburseLoanCommand { get; }
+
+    public override async Task InitializeAsync()
+    {
+        if (!_session.IsAuthenticated) return;
+        IsBusy = true;
+        try
+        {
+            var uid = RequireCurrentUserId(_session);
+            OnPropertyChanged(nameof(CanViewPayroll));
+            OnPropertyChanged(nameof(CanViewLoans));
+            SelectedTabIndex = CanViewPayroll ? 1 : 5;
+
+            Employees.Clear(); try { foreach (var e in (await _empService.GetEmployeesAsync(uid, pageSize: 200)).Items) Employees.Add(e); } catch { }
+            SelectedEmployee ??= Employees.FirstOrDefault();
+
+            SalaryAssignments.Clear();
+            try { foreach (var s in await _payrollService.GetSalaryAssignmentsAsync(uid)) SalaryAssignments.Add(s); } catch { }
+
+            PayrollRuns.Clear();
+            try { foreach (var r in await _payrollService.GetPayrollRunsAsync(uid)) PayrollRuns.Add(r); } catch { }
+            SelectedRun ??= PayrollRuns.FirstOrDefault();
+
+            StatutoryConfigs.Clear();
+            try { foreach (var sc in await _payrollService.GetStatutoryConfigsAsync(uid)) StatutoryConfigs.Add(sc); } catch { }
+
+            Loans.Clear();
+            try { foreach (var l in await _loanService.GetLoansAsync(uid)) Loans.Add(l); } catch { }
+
+            Payslips.Clear();
+            try { foreach (var p in await _payslipService.GetPayslipsAsync(uid)) Payslips.Add(p); } catch { }
+
+            if (CanViewPayroll)
+            {
+                await LoadAttendanceReviewAsync();
+            }
+        }
+        catch (Exception ex) { OnErr(ex); }
+        finally { IsBusy = false; }
+    }
+
+    private async Task OpenAndLoadAttendanceReviewAsync()
+    {
+        SelectedTabIndex = 0;
+        await LoadAttendanceReviewAsync();
+    }
+
+    private async Task LoadAttendanceReviewAsync()
+    {
+        ReviewAttendanceRecords.Clear();
+        if (!_session.IsAuthenticated || PayrollYear < 2000 || PayrollMonth is < 1 or > 12) return;
+        try
+        {
+            var from = new DateTime(PayrollYear, PayrollMonth, 1);
+            var to = from.AddMonths(1).AddDays(-1);
+            var list = await _attendanceService.GetDailyAttendanceAsync(
+                RequireCurrentUserId(_session), from, to, ReviewFilterEmployee?.EmployeeId);
+
+            foreach (var rec in list) ReviewAttendanceRecords.Add(rec);
+
+            var present = list.Count(r => r.Status == AttendanceStatus.Present);
+            var half = list.Count(r => r.Status == AttendanceStatus.HalfDay);
+            var leave = list.Count(r => r.Status == AttendanceStatus.Leave);
+            var absent = list.Count(r => r.Status == AttendanceStatus.Absent);
+            var missing = list.Count(r => r.IsMissingPunch);
+            var scope = ReviewFilterEmployee is null ? "All Employees" : ReviewFilterEmployee.FullName;
+            AttendanceReviewSummary = $"{from:MMMM yyyy} ({scope})  •  Records: {list.Count}  •  Present: {present}  •  Half-Day: {half}  •  Leave: {leave}  •  Absent: {absent}  •  Missing Punches: {missing}";
+        }
+        catch (Exception ex)
+        {
+            AttendanceReviewSummary = $"Could not load attendance: {ex.Message}";
+        }
+    }
+
+    private async Task LoadRunDetailsAsync()
+    {
+        PayrollDetails.Clear();
+        if (SelectedRun is null || !_session.IsAuthenticated) return;
+        try
+        {
+            foreach (var d in await _payrollService.GetPayrollDetailsAsync(RequireCurrentUserId(_session), SelectedRun.PayrollRunId))
+                PayrollDetails.Add(d);
+        }
+        catch { }
+    }
+
+    private async Task SaveSalaryAsync()
+    {
+        if (SelectedEmployee is null) { _notifications.ShowWarning("Select an employee first."); return; }
+        await _payrollService.SaveSalaryAssignmentAsync(RequireCurrentUserId(_session), new SaveEmployeeSalaryRequestDto(
+            SelectedEmployee.EmployeeId, "G1", new DateTime(IndiaTime.Today.Year, IndiaTime.Today.Month, 1),
+            BasicSalary, HraAmount, Conveyance, Medical, Special, 0m,
+            IsPfApplicable, IsEsiApplicable, IsPtApplicable,
+            IsPtApplicable && !string.IsNullOrWhiteSpace(StateForPt) ? StateForPt.Trim() : null));
+        _notifications.ShowSuccess($"Salary structure assigned to '{SelectedEmployee.FullName}' (PF: {(IsPfApplicable ? "Yes" : "No")}, ESI: {(IsEsiApplicable ? "Yes" : "No")}, PT: {(IsPtApplicable ? "Yes" : "No")}).");
+        await InitializeAsync();
+    }
+
+    private async Task ProcessPayrollAsync()
+    {
+        var uid = RequireCurrentUserId(_session);
+        var comp = (await _orgService.GetCompaniesAsync(uid)).FirstOrDefault();
+        if (comp is null) { _notifications.ShowWarning("Create a Company first."); return; }
+
+        var run = await _payrollService.ProcessMonthlyPayrollAsync(uid, comp.CompanyId, null, PayrollYear, PayrollMonth);
+        _notifications.ShowSuccess($"Processed payroll {run.Year}-{run.Month:D2}: {run.TotalEmployees} employees, Net Pay {run.TotalNetPay:N2}.");
+        await InitializeAsync();
+        SelectedRun = PayrollRuns.FirstOrDefault(r => r.PayrollRunId == run.PayrollRunId);
+    }
+
+    private async Task ApprovePayrollAsync(object? param)
+    {
+        var run = param as PayrollRunDto ?? SelectedRun;
+        if (run is null) return;
+        await _payrollService.ApprovePayrollAsync(RequireCurrentUserId(_session), run.PayrollRunId);
+        _notifications.ShowSuccess("Payroll approved.");
+        await InitializeAsync();
+    }
+
+    private async Task LockPayrollAsync(object? param)
+    {
+        var run = param as PayrollRunDto ?? SelectedRun;
+        if (run is null) return;
+        await _payrollService.LockPayrollAsync(RequireCurrentUserId(_session), run.PayrollRunId);
+        _notifications.ShowSuccess("Payroll locked and loan EMIs recorded.");
+        await InitializeAsync();
+    }
+
+    private async Task UnlockPayrollAsync(object? param)
+    {
+        var run = param as PayrollRunDto ?? SelectedRun;
+        if (run is null) return;
+        await _payrollService.ReopenPayrollAsync(RequireCurrentUserId(_session), run.PayrollRunId, "Unlocked by Admin for revision");
+        _notifications.ShowSuccess($"Payroll {run.Year}-{run.Month:D2} unlocked (reopened).");
+        await InitializeAsync();
+    }
+
+    private async Task GeneratePayslipsAsync(object? param)
+    {
+        var run = param as PayrollRunDto ?? SelectedRun;
+        if (run is null) return;
+        var list = await _payslipService.GeneratePayslipsForRunAsync(RequireCurrentUserId(_session), run.PayrollRunId);
+        _notifications.ShowSuccess($"Generated {list.Count} payslip(s).");
+        await InitializeAsync();
+    }
+
+    private async Task DownloadPayslipPdfAsync(object? param)
+    {
+        if (param is not PayslipDto ps) return;
+        var dlg = new SaveFileDialog { Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"{ps.PayslipNumber}.pdf" };
+        if (dlg.ShowDialog() != true) return;
+        await _payslipService.ExportPayslipPdfAsync(RequireCurrentUserId(_session), ps.PayslipId, dlg.FileName);
+        _notifications.ShowSuccess($"Payslip PDF exported to {System.IO.Path.GetFileName(dlg.FileName)}.");
+    }
+
+    private async Task CreateLoanAsync()
+    {
+        if (SelectedEmployee is null) return;
+        await _loanService.CreateLoanAsync(RequireCurrentUserId(_session),
+            new CreateLoanRequestDto(SelectedEmployee.EmployeeId, LoanType.PersonalLoan, LoanAmount, LoanInterest, LoanTenure, "Employee loan"));
+        _notifications.ShowSuccess("Loan application created.");
+        await InitializeAsync();
+    }
+
+    private async Task DisburseLoanAsync(object? param)
+    {
+        if (param is not EmployeeLoanDto loan) return;
+        await _loanService.ApproveAndDisburseLoanAsync(RequireCurrentUserId(_session), loan.LoanId);
+        _notifications.ShowSuccess("Loan approved and disbursed.");
+        await InitializeAsync();
+    }
+
+    private void OnErr(Exception ex) { ErrorMessage = ex.Message; _notifications.ShowError(ex.Message); IsBusy = false; }
+}

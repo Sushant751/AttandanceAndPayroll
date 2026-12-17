@@ -1,0 +1,129 @@
+<UserControl x:Class="AttendancePayroll.Desktop.Views.Enterprise.OrganizationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+             FontFamily="{StaticResource AppFontFamily}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Organization Management" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Manage multi-company profiles, branches, departments, and designations." Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+            <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <TabControl Grid.Row="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+            <!-- COMPANIES -->
+            <TabItem Header="Companies" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,12">
+                        <TextBox Width="180" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding CompanyName, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Company Name *" ToolTip="Company Name" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding CompanyCode, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Code (COMP01)" ToolTip="Code (e.g. COMP01)" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding CompanyPan, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="PAN Number" ToolTip="PAN" Margin="0,0,8,6" />
+                        <TextBox Width="135" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding CompanyGst, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="GST Number" ToolTip="GST Number" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding CompanyCity, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="City" ToolTip="City" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding FinancialYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="FY (2026-2027)" ToolTip="Financial Year" Margin="0,0,8,6" />
+                        <Button Content="+ Add Company" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCompanyCommand}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Companies}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Code" Binding="{Binding CompanyCode}" Width="100" />
+                            <DataGridTextColumn Header="Company Name" Binding="{Binding CompanyName}" Width="*" />
+                            <DataGridTextColumn Header="PAN" Binding="{Binding Pan}" Width="115" />
+                            <DataGridTextColumn Header="GST" Binding="{Binding GstNumber}" Width="140" />
+                            <DataGridTextColumn Header="City" Binding="{Binding City}" Width="115" />
+                            <DataGridTextColumn Header="FY" Binding="{Binding FinancialYear}" Width="95" />
+                            <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- BRANCHES -->
+            <TabItem Header="Branches" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,12">
+                        <ComboBox Width="190" ItemsSource="{Binding Companies}" SelectedItem="{Binding SelectedCompany}" DisplayMemberPath="CompanyName" Padding="8,6" Margin="0,0,8,6" />
+                        <TextBox Width="170" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding BranchName, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Branch Name *" ToolTip="Branch Name" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding BranchCode, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Code (BR01)" ToolTip="Branch Code" Margin="0,0,8,6" />
+                        <TextBox Width="125" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding BranchCity, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="City" ToolTip="City" Margin="0,0,8,6" />
+                        <Button Content="+ Add Branch" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddBranchCommand}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Branches}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Company" Binding="{Binding CompanyName}" Width="190" />
+                            <DataGridTextColumn Header="Code" Binding="{Binding BranchCode}" Width="100" />
+                            <DataGridTextColumn Header="Branch Name" Binding="{Binding BranchName}" Width="*" />
+                            <DataGridTextColumn Header="City" Binding="{Binding City}" Width="120" />
+                            <DataGridTextColumn Header="State" Binding="{Binding State}" Width="120" />
+                            <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- DEPARTMENTS -->
+            <TabItem Header="Departments" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,12">
+                        <ComboBox Width="190" ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" DisplayMemberPath="BranchName" Padding="8,6" Margin="0,0,8,6" />
+                        <TextBox Width="180" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding DeptName, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Department Name *" ToolTip="Department Name" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding DeptCode, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Code (ENG)" ToolTip="Code" Margin="0,0,8,6" />
+                        <Button Content="+ Add Department" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddDepartmentCommand}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Departments}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Branch" Binding="{Binding BranchName}" Width="190" />
+                            <DataGridTextColumn Header="Code" Binding="{Binding DepartmentCode}" Width="100" />
+                            <DataGridTextColumn Header="Department Name" Binding="{Binding DepartmentName}" Width="*" />
+                            <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- DESIGNATIONS -->
+            <TabItem Header="Designations" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,12">
+                        <ComboBox Width="190" ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedDept}" DisplayMemberPath="DepartmentName" Padding="8,6" Margin="0,0,8,6" />
+                        <TextBox Width="180" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding DesigName, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Designation Name *" ToolTip="Designation Name" Margin="0,0,8,6" />
+                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding DesigCode, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Code (SE)" ToolTip="Code" Margin="0,0,8,6" />
+                        <TextBox Width="90" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding DesigGrade, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Grade (G1)" ToolTip="Grade" Margin="0,0,8,6" />
+                        <Button Content="+ Add Designation" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddDesignationCommand}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Designations}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Department" Binding="{Binding DepartmentName}" Width="190" />
+                            <DataGridTextColumn Header="Code" Binding="{Binding DesignationCode}" Width="100" />
+                            <DataGridTextColumn Header="Designation Name" Binding="{Binding DesignationName}" Width="*" />
+                            <DataGridTextColumn Header="Grade" Binding="{Binding Grade}" Width="90" />
+                            <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>
