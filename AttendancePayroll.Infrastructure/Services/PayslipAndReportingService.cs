@@ -51,50 +51,43 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
         foreach (var detail in run.Details)
         {
             var payslipNumber = $"PS-{run.Year}{run.Month:D2}-{detail.Employee.EmployeeCode}";
-            var existing = await _db.Payslips.FirstOrDefaultAsync(
-                p => p.PayrollDetailId == detail.PayrollDetailId || p.PayslipNumber == payslipNumber, ct);
+            var existing = await _db.Payslips.AsNoTracking().FirstOrDefaultAsync(
+                p => (p.EmployeeId == detail.EmployeeId && p.Year == run.Year && p.Month == run.Month)
+                     || p.PayslipNumber == payslipNumber, ct);
 
-            if (existing is null)
+            if (existing is not null)
             {
-                existing = new Payslip
-                {
-                    PayslipId = Guid.NewGuid(),
-                    PayrollDetailId = detail.PayrollDetailId,
-                    EmployeeId = detail.EmployeeId,
-                    Year = run.Year,
-                    Month = run.Month,
-                    PayslipNumber = payslipNumber,
-                    GrossSalary = detail.GrossEarnings,
-                    TotalDeductions = detail.TotalDeductions,
-                    NetSalary = detail.NetSalary,
-                    AmountInWords = NumberToIndianWords(detail.NetSalary),
-                    GeneratedAtUtc = DateTime.UtcNow,
-                    GeneratedBy = actingUserId
-                };
-                await _db.Payslips.AddAsync(existing, ct);
+                throw new DomainException(
+                    $"Duplicate payslip blocked: Payslip '{existing.PayslipNumber}' already exists for '{detail.Employee.FullName}' for {run.Year}-{run.Month:D2}. Delete the existing payslip with a remark first before regenerating.");
+            }
 
-                await _notifications.CreateAsync(detail.Employee.UserId, NotificationCategory.Payslip,
-                    $"Payslip Available ({run.Year}-{run.Month:D2})",
-                    $"Your payslip {existing.PayslipNumber} (Net Pay: {existing.NetSalary:N2}) is ready to download.", ct);
-            }
-            else
+            var created = new Payslip
             {
-                // Update existing payslip cleanly when payroll is unlocked & re-processed for the same month
-                existing.PayrollDetailId = detail.PayrollDetailId;
-                existing.GrossSalary = detail.GrossEarnings;
-                existing.TotalDeductions = detail.TotalDeductions;
-                existing.NetSalary = detail.NetSalary;
-                existing.AmountInWords = NumberToIndianWords(detail.NetSalary);
-                existing.GeneratedAtUtc = DateTime.UtcNow;
-                existing.GeneratedBy = actingUserId;
-            }
+                PayslipId = Guid.NewGuid(),
+                PayrollDetailId = detail.PayrollDetailId,
+                EmployeeId = detail.EmployeeId,
+                Year = run.Year,
+                Month = run.Month,
+                PayslipNumber = payslipNumber,
+                GrossSalary = detail.GrossEarnings,
+                TotalDeductions = detail.TotalDeductions,
+                NetSalary = detail.NetSalary,
+                AmountInWords = NumberToIndianWords(detail.NetSalary),
+                GeneratedAtUtc = DateTime.UtcNow,
+                GeneratedBy = actingUserId
+            };
+            await _db.Payslips.AddAsync(created, ct);
+
+            await _notifications.CreateAsync(detail.Employee.UserId, NotificationCategory.Payslip,
+                $"Payslip Available ({run.Year}-{run.Month:D2})",
+                $"Your payslip {created.PayslipNumber} (Net Pay: {created.NetSalary:N2}) is ready to download.", ct);
 
             generated.Add(new PayslipDto(
-                existing.PayslipId, existing.PayrollDetailId, existing.EmployeeId,
+                created.PayslipId, created.PayrollDetailId, created.EmployeeId,
                 detail.Employee.EmployeeCode, detail.Employee.FullName,
-                existing.Year, existing.Month, existing.PayslipNumber,
-                existing.GrossSalary, existing.TotalDeductions, existing.NetSalary,
-                existing.AmountInWords, existing.GeneratedAtUtc));
+                created.Year, created.Month, created.PayslipNumber,
+                created.GrossSalary, created.TotalDeductions, created.NetSalary,
+                created.AmountInWords, created.GeneratedAtUtc));
         }
 
         await _db.SaveChangesAsync(ct);
@@ -104,6 +97,40 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
             $"Generated {generated.Count} payslip(s) for {run.Year}-{run.Month:D2}.", ct);
 
         return generated;
+    }
+
+    public async Task DeletePayslipAsync(Guid actingUserId, Guid payslipId, string remark, CancellationToken ct = default)
+    {
+        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipGenerate, ct);
+
+        if (string.IsNullOrWhiteSpace(remark) || remark.Trim().Length < 3)
+            throw new ValidationException("A deletion remark (at least 3 characters) is required to delete a payslip.");
+
+        var ps = await _db.Payslips
+            .Include(p => p.Employee)
+            .FirstOrDefaultAsync(p => p.PayslipId == payslipId, ct)
+            ?? throw new EntityNotFoundException(nameof(Payslip), payslipId);
+
+        var trimmedRemark = remark.Trim();
+        var oldSnapshot = new
+        {
+            ps.PayslipId,
+            ps.PayslipNumber,
+            ps.Employee.EmployeeCode,
+            EmployeeName = ps.Employee.FullName,
+            ps.Year,
+            ps.Month,
+            ps.GrossSalary,
+            ps.TotalDeductions,
+            ps.NetSalary
+        };
+
+        _db.Payslips.Remove(ps);
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(actingUserId, null, "PayslipDeleted", ModuleCodes.Payslips,
+            nameof(Payslip), payslipId.ToString(), oldSnapshot, new { Remark = trimmedRemark },
+            $"Deleted payslip '{ps.PayslipNumber}' for '{ps.Employee.FullName}' ({ps.Year}-{ps.Month:D2}). Remark: {trimmedRemark}", ct);
     }
 
     public async Task<IReadOnlyList<PayslipDto>> GetPayslipsAsync(Guid actingUserId, Guid? employeeId = null, int? year = null, int? month = null, CancellationToken ct = default)

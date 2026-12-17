@@ -203,24 +203,40 @@
 
             <!-- PAYSLIPS -->
             <TabItem Header="Payslips (PDF)" Padding="14,8">
-                <DataGrid Margin="14" ItemsSource="{Binding Payslips}" Style="{StaticResource FluentDataGridStyle}">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Payslip #" Binding="{Binding PayslipNumber}" Width="165" />
-                        <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="165" />
-                        <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="65" />
-                        <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="65" />
-                        <DataGridTextColumn Header="Gross" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="105" />
-                        <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="110" />
-                        <DataGridTextColumn Header="Amount in Words" Binding="{Binding AmountInWords}" Width="*" />
-                        <DataGridTemplateColumn Header="PDF" Width="110">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Button Content="Download PDF" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.DownloadPayslipPdfCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel Margin="0,0,0,10" Visibility="{Binding CanManagePayslips, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Delete Remark:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+                        <TextBox Width="380" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayslipDeleteRemark, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Enter mandatory remark before deleting a payslip *" Margin="0,0,10,0" />
+                        <TextBlock Text="Duplicate payslips for the same month are blocked. Delete with remark before regenerating." Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
+                    </WrapPanel>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Payslips}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Payslip #" Binding="{Binding PayslipNumber}" Width="165" />
+                            <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160" />
+                            <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="60" />
+                            <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="60" />
+                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="100" />
+                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="105" />
+                            <DataGridTextColumn Header="Amount in Words" Binding="{Binding AmountInWords}" Width="*" />
+                            <DataGridTemplateColumn Header="Actions" Width="185">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Download PDF" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.DownloadPayslipPdfCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                            <Button Content="Delete" Style="{StaticResource ActionChipButtonStyle}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding DataContext.CanManagePayslips, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" Command="{Binding DataContext.DeletePayslipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
             </TabItem>
         </TabControl>
     </Grid>

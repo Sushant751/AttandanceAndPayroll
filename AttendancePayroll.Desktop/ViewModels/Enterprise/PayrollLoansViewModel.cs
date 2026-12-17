@@ -44,6 +44,9 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     private decimal _loanInterest = 0m;
     private int _loanTenure = 10;
 
+    // Payslip delete remark
+    private string _payslipDeleteRemark = string.Empty;
+
     public PayrollLoansViewModel(
         IPayrollService payrollService,
         IAttendanceService attendanceService,
@@ -75,6 +78,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         UnlockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollReopen, UnlockPayrollAsync, onError: OnErr);
         GeneratePayslipsCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, GeneratePayslipsAsync, onError: OnErr);
         DownloadPayslipPdfCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, DownloadPayslipPdfAsync, onError: OnErr);
+        DeletePayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, DeletePayslipAsync, onError: OnErr);
         CreateLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanAdd, CreateLoanAsync, onError: OnErr);
         DisburseLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanApprove, DisburseLoanAsync, onError: OnErr);
     }
@@ -112,11 +116,13 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public decimal LoanAmount { get => _loanAmount; set => SetProperty(ref _loanAmount, value); }
     public decimal LoanInterest { get => _loanInterest; set => SetProperty(ref _loanInterest, value); }
     public int LoanTenure { get => _loanTenure; set => SetProperty(ref _loanTenure, value); }
+    public string PayslipDeleteRemark { get => _payslipDeleteRemark; set => SetProperty(ref _payslipDeleteRemark, value); }
 
     private int _selectedTabIndex;
     public int SelectedTabIndex { get => _selectedTabIndex; set => SetProperty(ref _selectedTabIndex, value); }
     public bool CanViewPayroll => HasPerm(PermissionCodes.PayrollView);
     public bool CanViewLoans => HasPerm(PermissionCodes.LoanView);
+    public bool CanManagePayslips => HasPerm(PermissionCodes.PayslipGenerate);
     private bool HasPerm(string code) => _session.CurrentUser is { } u && (u.IsDeveloperAdmin || u.Permissions.Contains(code));
 
     public ICommand RefreshCommand { get; }
@@ -131,6 +137,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand UnlockPayrollCommand { get; }
     public ICommand GeneratePayslipsCommand { get; }
     public ICommand DownloadPayslipPdfCommand { get; }
+    public ICommand DeletePayslipCommand { get; }
     public ICommand CreateLoanCommand { get; }
     public ICommand DisburseLoanCommand { get; }
 
@@ -144,6 +151,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             var uid = RequireCurrentUserId(_session);
             OnPropertyChanged(nameof(CanViewPayroll));
             OnPropertyChanged(nameof(CanViewLoans));
+            OnPropertyChanged(nameof(CanManagePayslips));
             SelectedTabIndex = CanViewPayroll ? 1 : 5;
 
             Employees.Clear(); try { foreach (var e in (await _empService.GetEmployeesAsync(uid, pageSize: 200)).Items) Employees.Add(e); } catch { }
@@ -290,6 +298,29 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         if (dlg.ShowDialog() != true) return;
         await _payslipService.ExportPayslipPdfAsync(RequireCurrentUserId(_session), ps.PayslipId, dlg.FileName);
         _notifications.ShowSuccess($"Payslip PDF exported to {System.IO.Path.GetFileName(dlg.FileName)}.");
+    }
+
+    private async Task DeletePayslipAsync(object? param)
+    {
+        if (param is not PayslipDto ps) return;
+        if (string.IsNullOrWhiteSpace(PayslipDeleteRemark) || PayslipDeleteRemark.Trim().Length < 3)
+        {
+            _notifications.ShowWarning("Please enter a deletion remark (at least 3 characters) above before deleting a payslip.");
+            return;
+        }
+
+        var confirm = System.Windows.MessageBox.Show(
+            $"Delete payslip '{ps.PayslipNumber}' for '{ps.EmployeeName}' ({ps.Year}-{ps.Month:D2})?\n\nRemark: {PayslipDeleteRemark.Trim()}\n\nThis action will be recorded in the Audit Log.",
+            "Confirm Payslip Deletion",
+            System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Warning);
+
+        if (confirm != System.Windows.MessageBoxResult.Yes) return;
+
+        await _payslipService.DeletePayslipAsync(RequireCurrentUserId(_session), ps.PayslipId, PayslipDeleteRemark.Trim());
+        PayslipDeleteRemark = string.Empty;
+        _notifications.ShowSuccess($"Payslip '{ps.PayslipNumber}' deleted and logged in Audit Logs.");
+        await InitializeAsync();
     }
 
     private async Task CreateLoanAsync()
