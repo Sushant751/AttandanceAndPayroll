@@ -3,6 +3,7 @@ using System.Windows.Input;
 using AttendancePayroll.Application.DTOs;
 using AttendancePayroll.Application.Interfaces;
 using AttendancePayroll.Desktop.Services;
+using AttendancePayroll.Desktop.Views.Dialogs;
 using AttendancePayroll.Domain.Constants;
 using AttendancePayroll.Domain.Enums;
 using Microsoft.Win32;
@@ -77,6 +78,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         LockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollLock, LockPayrollAsync, onError: OnErr);
         UnlockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollReopen, UnlockPayrollAsync, onError: OnErr);
         GeneratePayslipsCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, GeneratePayslipsAsync, onError: OnErr);
+        ViewPayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, ViewPayslipAsync, onError: OnErr);
         DownloadPayslipPdfCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, DownloadPayslipPdfAsync, onError: OnErr);
         DeletePayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, DeletePayslipAsync, onError: OnErr);
         CreateLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanAdd, CreateLoanAsync, onError: OnErr);
@@ -136,6 +138,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand LockPayrollCommand { get; }
     public ICommand UnlockPayrollCommand { get; }
     public ICommand GeneratePayslipsCommand { get; }
+    public ICommand ViewPayslipCommand { get; }
     public ICommand DownloadPayslipPdfCommand { get; }
     public ICommand DeletePayslipCommand { get; }
     public ICommand CreateLoanCommand { get; }
@@ -289,6 +292,17 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         var list = await _payslipService.GeneratePayslipsForRunAsync(RequireCurrentUserId(_session), run.PayrollRunId);
         _notifications.ShowSuccess($"Generated {list.Count} payslip(s).");
         await InitializeAsync();
+    }
+
+    private async Task ViewPayslipAsync(object? param)
+    {
+        if (param is not PayslipDto ps) return;
+        var detail = await _payslipService.GetPayslipDetailAsync(RequireCurrentUserId(_session), ps.PayslipId);
+        var dlg = new PayslipViewerDialog(detail) { Owner = System.Windows.Application.Current.MainWindow };
+        if (dlg.ShowDialog() == true && dlg.DownloadPdfRequested)
+        {
+            await DownloadPayslipPdfAsync(ps);
+        }
     }
 
     private async Task DownloadPayslipPdfAsync(object? param)

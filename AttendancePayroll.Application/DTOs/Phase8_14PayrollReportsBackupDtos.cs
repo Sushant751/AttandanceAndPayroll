@@ -40,6 +40,15 @@ public sealed record PayslipDto(
     int Year, int Month, string PayslipNumber, decimal GrossSalary, decimal TotalDeductions,
     decimal NetSalary, string AmountInWords, DateTime GeneratedAtUtc);
 
+public sealed record PayslipLineItemDto(string Code, string Name, decimal Amount);
+
+public sealed record PayslipDetailViewDto(
+    Guid PayslipId, string PayslipNumber, string CompanyName, string CompanyAddress,
+    string EmployeeCode, string EmployeeName, string DepartmentName, string DesignationName,
+    int Year, int Month, decimal WorkingDays, decimal PayableDays, decimal UnpaidDays, decimal OvertimeHours,
+    decimal GrossSalary, decimal TotalDeductions, decimal NetSalary, string AmountInWords, DateTime GeneratedAtUtc,
+    IReadOnlyList<PayslipLineItemDto> Earnings, IReadOnlyList<PayslipLineItemDto> Deductions);
+
 public sealed record EmployeeLoanDto(
     Guid LoanId, Guid EmployeeId, string EmployeeCode, string EmployeeName, LoanType LoanType,
     decimal PrincipalAmount, decimal AnnualInterestRatePercent, int TenureMonths,

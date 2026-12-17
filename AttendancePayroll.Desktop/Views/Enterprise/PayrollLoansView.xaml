@@ -221,13 +221,15 @@
                             <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160" />
                             <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="60" />
                             <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="60" />
-                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="100" />
-                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="105" />
+                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Deductions" Binding="{Binding TotalDeductions, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="100" />
                             <DataGridTextColumn Header="Amount in Words" Binding="{Binding AmountInWords}" Width="*" />
-                            <DataGridTemplateColumn Header="Actions" Width="185">
+                            <DataGridTemplateColumn Header="Actions" Width="255">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
+                                            <Button Content="View Slip" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.ViewPayslipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,6,0" />
                                             <Button Content="Download PDF" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.DownloadPayslipPdfCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,6,0" />
                                             <Button Content="Delete" Style="{StaticResource ActionChipButtonStyle}" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding DataContext.CanManagePayslips, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" Command="{Binding DataContext.DeletePayslipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                                         </StackPanel>

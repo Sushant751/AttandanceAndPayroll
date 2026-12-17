@@ -132,6 +132,7 @@ public interface IPayslipService
 {
     Task<IReadOnlyList<PayslipDto>> GeneratePayslipsForRunAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
     Task<IReadOnlyList<PayslipDto>> GetPayslipsAsync(Guid actingUserId, Guid? employeeId = null, int? year = null, int? month = null, CancellationToken ct = default);
+    Task<PayslipDetailViewDto> GetPayslipDetailAsync(Guid actingUserId, Guid payslipId, CancellationToken ct = default);
     Task ExportPayslipPdfAsync(Guid actingUserId, Guid payslipId, string filePath, CancellationToken ct = default);
     Task DeletePayslipAsync(Guid actingUserId, Guid payslipId, string remark, CancellationToken ct = default);
 }

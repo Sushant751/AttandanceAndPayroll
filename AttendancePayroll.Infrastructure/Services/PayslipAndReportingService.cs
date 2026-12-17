@@ -160,6 +160,72 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
             p.AmountInWords, p.GeneratedAtUtc)).ToList();
     }
 
+    public async Task<PayslipDetailViewDto> GetPayslipDetailAsync(Guid actingUserId, Guid payslipId, CancellationToken ct = default)
+    {
+        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipView, ct);
+
+        var ps = await _db.Payslips.AsNoTracking()
+            .Include(p => p.Employee).ThenInclude(e => e.Company)
+            .Include(p => p.Employee).ThenInclude(e => e.Department)
+            .Include(p => p.Employee).ThenInclude(e => e.Designation)
+            .Include(p => p.PayrollDetail).ThenInclude(d => d.Earnings)
+            .Include(p => p.PayrollDetail).ThenInclude(d => d.Deductions)
+            .FirstOrDefaultAsync(p => p.PayslipId == payslipId, ct)
+            ?? throw new EntityNotFoundException(nameof(Payslip), payslipId);
+
+        var canViewAll = await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayrollView)
+            || await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayslipGenerate);
+        if (!canViewAll && ps.Employee.UserId != actingUserId)
+            throw new UnauthorizedOperationException("You can only view your own payslips.", PermissionCodes.PayslipView);
+
+        var detail = ps.PayrollDetail;
+        var earnings = detail.Earnings
+            .OrderBy(e => e.ComponentCode)
+            .Select(e => new PayslipLineItemDto(e.ComponentCode, e.ComponentName, e.Amount))
+            .ToList();
+
+        var deductions = detail.Deductions
+            .OrderBy(d => d.ComponentCode)
+            .Select(d => new PayslipLineItemDto(d.ComponentCode, d.ComponentName, d.Amount))
+            .ToList();
+
+        if (deductions.Count == 0)
+        {
+            // Show explicit zero statutory summary rows so Admin sees PF/ESI/PT/TDS/Loan clearly
+            deductions.Add(new PayslipLineItemDto("EPF", "Provident Fund (EPF)", detail.PfEmployee));
+            deductions.Add(new PayslipLineItemDto("ESI", "Employee State Insurance (ESI)", detail.EsiEmployee));
+            deductions.Add(new PayslipLineItemDto("PT", "Professional Tax (PT)", detail.ProfessionalTax));
+            deductions.Add(new PayslipLineItemDto("TDS", "Income Tax (TDS)", detail.TdsAmount));
+            deductions.Add(new PayslipLineItemDto("LOAN", "Loan / Advance EMI", detail.LoanDeduction));
+        }
+
+        var addrParts = new[] { ps.Employee.Company.Address, ps.Employee.Company.City, ps.Employee.Company.State, ps.Employee.Company.PinCode }
+            .Where(s => !string.IsNullOrWhiteSpace(s));
+
+        return new PayslipDetailViewDto(
+            ps.PayslipId,
+            ps.PayslipNumber,
+            ps.Employee.Company.CompanyName,
+            string.Join(", ", addrParts),
+            ps.Employee.EmployeeCode,
+            ps.Employee.FullName,
+            ps.Employee.Department.DepartmentName,
+            ps.Employee.Designation.DesignationName,
+            ps.Year,
+            ps.Month,
+            detail.WorkingDays,
+            detail.PayableDays,
+            detail.UnpaidDays,
+            detail.OvertimeHours,
+            ps.GrossSalary,
+            ps.TotalDeductions,
+            ps.NetSalary,
+            ps.AmountInWords,
+            ps.GeneratedAtUtc,
+            earnings,
+            deductions);
+    }
+
     public async Task ExportPayslipPdfAsync(Guid actingUserId, Guid payslipId, string filePath, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipView, ct);
