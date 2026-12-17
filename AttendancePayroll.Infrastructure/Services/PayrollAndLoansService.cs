@@ -228,6 +228,11 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
             decimal totalGross = 0m, totalDeductions = 0m, totalNet = 0m;
             int processedCount = 0;
 
+            var periodStart = new DateTime(year, month, 1);
+            var companyEmpIds = employees.Select(e => e.EmployeeId).ToList();
+            var anyAttendanceExistsForCompanyMonth = await _db.AttendanceRecords.AsNoTracking()
+                .AnyAsync(r => companyEmpIds.Contains(r.EmployeeId) && r.AttendanceDate >= periodStart && r.AttendanceDate <= periodEnd, token);
+
             foreach (var emp in employees)
             {
                 var salary = await _db.EmployeeSalaryAssignments.AsNoTracking()
@@ -237,35 +242,60 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
 
                 if (salary is null) continue;
 
-                // Load or generate monthly attendance summary
+                // Load actual daily attendance records for this employee in the payroll month
+                var dailyRecords = await _db.AttendanceRecords.AsNoTracking()
+                    .Where(r => r.EmployeeId == emp.EmployeeId && r.AttendanceDate >= periodStart && r.AttendanceDate <= periodEnd)
+                    .ToListAsync(token);
+
+                var approvedLeaves = await _db.LeaveApplications.AsNoTracking()
+                    .Include(a => a.LeaveType)
+                    .Where(a => a.EmployeeId == emp.EmployeeId && a.Status == ApprovalStatus.Approved &&
+                                a.FromDate <= periodEnd && a.ToDate >= periodStart)
+                    .ToListAsync(token);
+
+                var paidLeaveDays = approvedLeaves.Where(a => a.LeaveType.IsPaid).Sum(a => a.TotalDays);
+                var unpaidLwpDays = approvedLeaves.Where(a => !a.LeaveType.IsPaid).Sum(a => a.TotalDays);
+
                 var summary = await _db.AttendanceSummaries.AsNoTracking()
                     .FirstOrDefaultAsync(s => s.EmployeeId == emp.EmployeeId && s.Year == year && s.Month == month, token);
 
                 decimal payableDays;
                 decimal unpaidDays;
-                decimal otHours;
+                decimal otHours = await _db.OvertimeRecords.AsNoTracking()
+                    .Where(o => o.EmployeeId == emp.EmployeeId && o.OvertimeDate >= periodStart && o.OvertimeDate <= periodEnd && o.ApprovalStatus == ApprovalStatus.Approved)
+                    .SumAsync(o => o.Hours, token);
 
-                if (summary is not null && (summary.PayableDays > 0 || summary.AbsentDays > 0 || summary.UnpaidLeaveDays > 0))
+                if (dailyRecords.Count > 0)
                 {
-                    payableDays = summary.PayableDays;
+                    // Calculate payable days strictly from actual daily attendance records
+                    decimal presentFull = dailyRecords.Count(r =>
+                        r.Status is AttendanceStatus.Present or AttendanceStatus.WorkFromHome or AttendanceStatus.OnDuty
+                            or AttendanceStatus.Holiday or AttendanceStatus.WeeklyOff);
+                    decimal halfDays = dailyRecords.Count(r => r.Status == AttendanceStatus.HalfDay) * 0.5m;
+                    decimal leaveRecordDays = dailyRecords.Count(r => r.Status == AttendanceStatus.Leave);
+
+                    // Paid leave days not already counted in AttendanceRecords
+                    decimal paidLeaveContribution = Math.Max(paidLeaveDays, Math.Max(0m, leaveRecordDays - unpaidLwpDays));
+                    payableDays = Math.Clamp(presentFull + halfDays + paidLeaveContribution, 0m, daysInMonth);
                     unpaidDays = Math.Max(0m, daysInMonth - payableDays);
-                    otHours = summary.TotalOvertimeHours;
+                }
+                else if (summary is not null && (summary.PayableDays > 0 || summary.AbsentDays > 0 || summary.UnpaidLeaveDays > 0))
+                {
+                    payableDays = Math.Clamp(summary.PayableDays, 0m, daysInMonth);
+                    unpaidDays = Math.Max(0m, daysInMonth - payableDays);
+                    if (otHours == 0m) otHours = summary.TotalOvertimeHours;
+                }
+                else if (anyAttendanceExistsForCompanyMonth)
+                {
+                    // Attendance IS being tracked this month, and this employee has 0 attendance records
+                    payableDays = Math.Clamp(paidLeaveDays, 0m, daysInMonth);
+                    unpaidDays = Math.Max(0m, daysInMonth - payableDays);
                 }
                 else
                 {
-                    // Check approved unpaid leaves even if daily summaries were not pre-run
-                    var start = new DateTime(year, month, 1);
-                    var lwp = await _db.LeaveApplications.AsNoTracking()
-                        .Include(a => a.LeaveType)
-                        .Where(a => a.EmployeeId == emp.EmployeeId && a.Status == ApprovalStatus.Approved &&
-                                    !a.LeaveType.IsPaid && a.FromDate <= periodEnd && a.ToDate >= start)
-                        .SumAsync(a => a.TotalDays, token);
-
-                    unpaidDays = Math.Min(daysInMonth, lwp);
+                    // No attendance records exist anywhere for this month yet: fall back to full month minus approved LWP
+                    unpaidDays = Math.Min(daysInMonth, unpaidLwpDays);
                     payableDays = Math.Max(0m, daysInMonth - unpaidDays);
-                    otHours = await _db.OvertimeRecords.AsNoTracking()
-                        .Where(o => o.EmployeeId == emp.EmployeeId && o.OvertimeDate >= start && o.OvertimeDate <= periodEnd && o.ApprovalStatus == ApprovalStatus.Approved)
-                        .SumAsync(o => o.Hours, token);
                 }
 
                 // Pro-rata earnings calculation using decimal precision
