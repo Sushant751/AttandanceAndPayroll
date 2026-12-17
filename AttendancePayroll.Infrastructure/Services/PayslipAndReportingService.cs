@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
@@ -228,52 +229,8 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
 
     public async Task ExportPayslipPdfAsync(Guid actingUserId, Guid payslipId, string filePath, CancellationToken ct = default)
     {
-        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipView, ct);
-
-        var ps = await _db.Payslips.AsNoTracking()
-            .Include(p => p.Employee).ThenInclude(e => e.Company)
-            .Include(p => p.Employee).ThenInclude(e => e.Department)
-            .Include(p => p.Employee).ThenInclude(e => e.Designation)
-            .Include(p => p.PayrollDetail).ThenInclude(d => d.Earnings)
-            .Include(p => p.PayrollDetail).ThenInclude(d => d.Deductions)
-            .FirstOrDefaultAsync(p => p.PayslipId == payslipId, ct)
-            ?? throw new EntityNotFoundException(nameof(Payslip), payslipId);
-
-        var canViewAll = await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayrollView)
-            || await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayslipGenerate);
-        if (!canViewAll && ps.Employee.UserId != actingUserId)
-            throw new UnauthorizedOperationException("You can only download your own payslips.");
-
-        var lines = new List<string>
-        {
-            ps.Employee.Company.CompanyName.ToUpperInvariant(),
-            $"PAYSLIP FOR {new DateTime(ps.Year, ps.Month, 1):MMMM yyyy}   |   No: {ps.PayslipNumber}",
-            new string('-', 84),
-            $"Employee: {ps.Employee.FullName} ({ps.Employee.EmployeeCode})",
-            $"Department: {ps.Employee.Department.DepartmentName}   |   Designation: {ps.Employee.Designation.DesignationName}",
-            $"Working Days: {ps.PayrollDetail.WorkingDays:0.##}   |   Paid Days: {ps.PayrollDetail.PayableDays:0.##}   |   Unpaid Days: {ps.PayrollDetail.UnpaidDays:0.##}",
-            new string('-', 84),
-            "EARNINGS:"
-        };
-
-        foreach (var e in ps.PayrollDetail.Earnings)
-            lines.Add($"  {e.ComponentName,-48} {e.Amount,15:N2}");
-
-        lines.Add(new string('-', 84));
-        lines.Add("DEDUCTIONS:");
-        foreach (var d in ps.PayrollDetail.Deductions)
-            lines.Add($"  {d.ComponentName,-48} {d.Amount,15:N2}");
-
-        lines.Add(new string('-', 84));
-        lines.Add($"  {"GROSS SALARY",-48} {ps.GrossSalary,15:N2}");
-        lines.Add($"  {"TOTAL DEDUCTIONS",-48} {ps.TotalDeductions,15:N2}");
-        lines.Add($"  {"NET SALARY PAYABLE",-48} {ps.NetSalary,15:N2}");
-        lines.Add(new string('=', 84));
-        lines.Add($"Amount in Words: {ps.AmountInWords}");
-        lines.Add(string.Empty);
-        lines.Add("Authorized Signatory: ___________________________     (System Generated Payslip)");
-
-        await Task.Run(() => WriteSimplePdf(filePath, $"Payslip - {ps.PayslipNumber}", lines), ct);
+        var slip = await GetPayslipDetailAsync(actingUserId, payslipId, ct);
+        await Task.Run(() => WriteProfessionalPayslipPdf(filePath, slip), ct);
     }
 
     public async Task ExportTableToExcelAsync(Guid actingUserId, string sheetName, IReadOnlyList<string> headers, IReadOnlyList<string[]> rows, string filePath, CancellationToken ct = default)
@@ -370,6 +327,232 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
     }
 
     /// <summary>
+    /// Writes a professional, boardroom-ready tabular PDF 1.4 Payslip with navy header banner,
+    /// bordered employee/attendance details, side-by-side Earnings &amp; Deductions tables,
+    /// highlighted Net Pay summary, IST timestamp, and signature lines.
+    /// </summary>
+    public static void WriteProfessionalPayslipPdf(string filePath, PayslipDetailViewDto slip)
+    {
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+
+        void FillRect(double x, double y, double w, double h, double r, double g, double b)
+        {
+            sb.AppendLine(string.Format(inv, "{0:0.###} {1:0.###} {2:0.###} rg {3:0.##} {4:0.##} {5:0.##} {6:0.##} re f", r, g, b, x, y, w, h));
+        }
+
+        void StrokeRect(double x, double y, double w, double h, double r, double g, double b, double lineW = 0.75)
+        {
+            sb.AppendLine(string.Format(inv, "{0:0.##} w {1:0.###} {2:0.###} {3:0.###} RG {4:0.##} {5:0.##} {6:0.##} {7:0.##} re S", lineW, r, g, b, x, y, w, h));
+        }
+
+        void DrawLine(double x1, double y1, double x2, double y2, double r, double g, double b, double lineW = 0.6)
+        {
+            sb.AppendLine(string.Format(inv, "{0:0.##} w {1:0.###} {2:0.###} {3:0.###} RG {4:0.##} {5:0.##} m {6:0.##} {7:0.##} l S", lineW, r, g, b, x1, y1, x2, y2));
+        }
+
+        void DrawText(string text, double x, double y, double size, bool bold = false, double r = 0.12, double g = 0.14, double b = 0.18)
+        {
+            var font = bold ? "/F2" : "/F1";
+            sb.AppendLine(string.Format(inv, "BT {0} {1:0.#} Tf {2:0.###} {3:0.###} {4:0.###} rg 1 0 0 1 {5:0.##} {6:0.##} Tm ({7}) Tj ET",
+                font, size, r, g, b, x, y, EscapePdfString(text)));
+        }
+
+        void DrawTextRight(string text, double rightX, double y, double size, bool bold = false, double r = 0.12, double g = 0.14, double b = 0.18)
+        {
+            // Approximate Helvetica glyph width for crisp right-aligned numbers
+            var avgCharW = size * (bold ? 0.56 : 0.52);
+            var estWidth = text.Length * avgCharW;
+            DrawText(text, Math.Max(42, rightX - estWidth), y, size, bold, r, g, b);
+        }
+
+        // Page A4: 595 x 842 pt, margin = 36 pt, content width = 523 pt
+        const double left = 36;
+        const double right = 559;
+        const double width = right - left;
+
+        // Outer subtle page frame
+        StrokeRect(left, 44, width, 762, 0.82, 0.85, 0.90, 0.8);
+
+        // 1. Navy Header Banner
+        FillRect(left, 734, width, 72, 0.043, 0.306, 0.635);
+        var monthLabel = new DateTime(slip.Year, slip.Month, 1).ToString("MMMM yyyy", inv).ToUpperInvariant();
+        DrawText(slip.CompanyName.ToUpperInvariant(), left + 18, 778, 16, bold: true, r: 1, g: 1, b: 1);
+        if (!string.IsNullOrWhiteSpace(slip.CompanyAddress))
+            DrawText(slip.CompanyAddress, left + 18, 760, 8.5, bold: false, r: 0.86, g: 0.92, b: 1.0);
+        DrawText("CONFIDENTIAL — EMPLOYEE SALARY STATEMENT", left + 18, 745, 7.5, bold: false, r: 0.78, g: 0.88, b: 1.0);
+
+        DrawTextRight("SALARY PAYSLIP", right - 18, 779, 13, bold: true, r: 1, g: 1, b: 1);
+        DrawTextRight(monthLabel, right - 18, 762, 10, bold: true, r: 0.86, g: 0.94, b: 1.0);
+        DrawTextRight($"Slip No: {slip.PayslipNumber}", right - 18, 746, 8.5, bold: false, r: 0.82, g: 0.90, b: 1.0);
+
+        // 2. Employee & Attendance Summary Card
+        double infoTop = 720;
+        double infoH = 92;
+        double infoBottom = infoTop - infoH;
+        FillRect(left + 14, infoBottom, width - 28, infoH, 0.97, 0.98, 0.99);
+        StrokeRect(left + 14, infoBottom, width - 28, infoH, 0.82, 0.86, 0.91, 0.7);
+        DrawLine(left + 265, infoBottom + 8, left + 265, infoTop - 8, 0.86, 0.89, 0.93, 0.6);
+
+        var infoRows = new (string L1, string V1, string L2, string V2)[]
+        {
+            ("Employee Name", slip.EmployeeName, "Employee Code", slip.EmployeeCode),
+            ("Department", slip.DepartmentName, "Designation", slip.DesignationName),
+            ("Working Days", slip.WorkingDays.ToString("0.##", inv), "Payable Days", slip.PayableDays.ToString("0.##", inv)),
+            ("Unpaid / LWP Days", slip.UnpaidDays.ToString("0.##", inv), "Overtime Hours", $"{slip.OvertimeHours:0.##} hrs")
+        };
+
+        double iy = infoTop - 20;
+        foreach (var row in infoRows)
+        {
+            DrawText(row.L1 + ":", left + 24, iy, 8.5, bold: false, r: 0.42, g: 0.46, b: 0.52);
+            DrawText(row.V1, left + 112, iy, 9.0, bold: true);
+            DrawText(row.L2 + ":", left + 278, iy, 8.5, bold: false, r: 0.42, g: 0.46, b: 0.52);
+            DrawText(row.V2, left + 368, iy, 9.0, bold: true);
+            iy -= 20;
+        }
+
+        // 3. Side-by-Side Earnings & Deductions Table
+        double tableTop = infoBottom - 18;
+        int maxRows = Math.Max(Math.Max(slip.Earnings.Count, slip.Deductions.Count), 5);
+        double headerH = 24;
+        double rowH = 22;
+        double totalH = 26;
+        double tableH = headerH + (maxRows * rowH) + totalH;
+        double tableBottom = tableTop - tableH;
+        double midX = left + (width / 2.0);
+        double tLeft = left + 14;
+        double tRight = right - 14;
+        double tWidth = tRight - tLeft;
+
+        // Table header shading
+        FillRect(tLeft, tableTop - headerH, tWidth, headerH, 0.92, 0.95, 0.99);
+        StrokeRect(tLeft, tableBottom, tWidth, tableH, 0.72, 0.78, 0.86, 0.8);
+        DrawLine(tLeft, tableTop - headerH, tRight, tableTop - headerH, 0.72, 0.78, 0.86, 0.8);
+        DrawLine(midX, tableBottom, midX, tableTop, 0.72, 0.78, 0.86, 0.8);
+
+        DrawText("EARNINGS", tLeft + 10, tableTop - 16, 9.5, bold: true, r: 0.06, g: 0.44, b: 0.16);
+        DrawTextRight("AMOUNT (INR)", midX - 10, tableTop - 16, 8.5, bold: true, r: 0.30, g: 0.35, b: 0.42);
+        DrawText("DEDUCTIONS", midX + 10, tableTop - 16, 9.5, bold: true, r: 0.72, g: 0.13, b: 0.13);
+        DrawTextRight("AMOUNT (INR)", tRight - 10, tableTop - 16, 8.5, bold: true, r: 0.30, g: 0.35, b: 0.42);
+
+        double ry = tableTop - headerH;
+        for (int i = 0; i < maxRows; i++)
+        {
+            ry -= rowH;
+            if (i % 2 == 1)
+                FillRect(tLeft + 0.5, ry, tWidth - 1, rowH, 0.985, 0.99, 0.995);
+
+            DrawLine(tLeft, ry, tRight, ry, 0.90, 0.92, 0.95, 0.5);
+
+            if (i < slip.Earnings.Count)
+            {
+                var e = slip.Earnings[i];
+                DrawText(e.Name, tLeft + 10, ry + 7, 9, bold: false);
+                DrawTextRight(e.Amount.ToString("N2", inv), midX - 10, ry + 7, 9, bold: false);
+            }
+
+            if (i < slip.Deductions.Count)
+            {
+                var d = slip.Deductions[i];
+                DrawText(d.Name, midX + 10, ry + 7, 9, bold: false);
+                DrawTextRight(d.Amount.ToString("N2", inv), tRight - 10, ry + 7, 9, bold: false);
+            }
+        }
+
+        // Totals row
+        FillRect(tLeft + 0.5, tableBottom + 0.5, tWidth - 1, totalH - 1, 0.94, 0.96, 0.98);
+        DrawLine(tLeft, tableBottom + totalH, tRight, tableBottom + totalH, 0.72, 0.78, 0.86, 0.8);
+        DrawLine(midX, tableBottom, midX, tableTop, 0.72, 0.78, 0.86, 0.8);
+
+        DrawText("Gross Earnings", tLeft + 10, tableBottom + 9, 9.5, bold: true);
+        DrawTextRight($"Rs. {slip.GrossSalary:N2}", midX - 10, tableBottom + 9, 9.5, bold: true, r: 0.06, g: 0.44, b: 0.16);
+        DrawText("Total Deductions", midX + 10, tableBottom + 9, 9.5, bold: true);
+        DrawTextRight($"Rs. {slip.TotalDeductions:N2}", tRight - 10, tableBottom + 9, 9.5, bold: true, r: 0.72, g: 0.13, b: 0.13);
+
+        // 4. Net Salary Payable Highlight Box
+        double netTop = tableBottom - 18;
+        double netH = 56;
+        double netBottom = netTop - netH;
+        FillRect(tLeft, netBottom, tWidth, netH, 0.92, 0.955, 1.0);
+        StrokeRect(tLeft, netBottom, tWidth, netH, 0.043, 0.306, 0.635, 1.1);
+        DrawText("NET SALARY PAYABLE", tLeft + 14, netTop - 21, 9.5, bold: true, r: 0.043, g: 0.306, b: 0.635);
+        DrawText($"In Words: {slip.AmountInWords}", tLeft + 14, netTop - 40, 8.5, bold: false, r: 0.25, g: 0.30, b: 0.38);
+        DrawTextRight($"Rs. {slip.NetSalary:N2}", tRight - 14, netTop - 28, 16, bold: true, r: 0.043, g: 0.306, b: 0.635);
+
+        // 5. Signatures & Footer
+        double sigY = Math.Max(110, netBottom - 70);
+        DrawLine(tLeft + 10, sigY, tLeft + 170, sigY, 0.55, 0.60, 0.68, 0.6);
+        DrawText("Employee Signature", tLeft + 44, sigY - 14, 8.5, bold: false, r: 0.40, g: 0.44, b: 0.50);
+
+        DrawLine(tRight - 170, sigY, tRight - 10, sigY, 0.55, 0.60, 0.68, 0.6);
+        DrawText("Authorized Signatory", tRight - 135, sigY - 14, 8.5, bold: false, r: 0.40, g: 0.44, b: 0.50);
+
+        var genIst = IndiaTime.FromUtc(slip.GeneratedAtUtc).ToString("dd-MM-yyyy hh:mm tt", inv);
+        DrawLine(tLeft, 72, tRight, 72, 0.86, 0.88, 0.92, 0.5);
+        DrawText("This is a computer-generated payslip and does not require a physical stamp unless requested.", tLeft, 58, 7.5, bold: false, r: 0.48, g: 0.52, b: 0.58);
+        DrawTextRight($"Generated: {genIst} IST", tRight, 58, 7.5, bold: false, r: 0.48, g: 0.52, b: 0.58);
+
+        var streamBytes = Encoding.ASCII.GetBytes(sb.ToString());
+        WritePdfSinglePage(filePath, streamBytes, useHelvetica: true);
+    }
+
+    private static void WritePdfSinglePage(string filePath, byte[] streamBytes, bool useHelvetica)
+    {
+        using var ms = new MemoryStream();
+        using var writer = new StreamWriter(ms, Encoding.ASCII, leaveOpen: true);
+
+        writer.WriteLine("%PDF-1.4");
+        writer.Flush();
+
+        var offsets = new List<long> { 0 };
+        void WriteObj(int id, string body)
+        {
+            offsets.Add(ms.Position);
+            writer.WriteLine($"{id} 0 obj");
+            writer.WriteLine(body);
+            writer.WriteLine("endobj");
+            writer.Flush();
+        }
+
+        WriteObj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        WriteObj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        if (useHelvetica)
+        {
+            WriteObj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>");
+            WriteObj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+            WriteObj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+        }
+        else
+        {
+            WriteObj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>");
+            WriteObj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
+        }
+
+        int streamObjId = useHelvetica ? 6 : 5;
+        offsets.Add(ms.Position);
+        writer.WriteLine($"{streamObjId} 0 obj\n<< /Length {streamBytes.Length} >>\nstream");
+        writer.Flush();
+        ms.Write(streamBytes, 0, streamBytes.Length);
+        writer.WriteLine("\nendstream\nendobj");
+        writer.Flush();
+
+        var xrefPos = ms.Position;
+        writer.WriteLine($"xref\n0 {offsets.Count}");
+        writer.WriteLine("0000000000 65535 f ");
+        for (var i = 1; i < offsets.Count; i++)
+            writer.WriteLine($"{offsets[i]:D10} 00000 n ");
+
+        writer.WriteLine($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF");
+        writer.Flush();
+
+        File.WriteAllBytes(filePath, ms.ToArray());
+    }
+
+    /// <summary>
     /// Writes a genuine PDF 1.4 document with standard Courier/Helvetica fonts and proper xref table.
     /// </summary>
     public static void WriteSimplePdf(string filePath, string title, IReadOnlyList<string> lines)
@@ -390,47 +573,7 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
         }
         contentSb.AppendLine("ET");
 
-        var streamBytes = Encoding.ASCII.GetBytes(contentSb.ToString());
-
-        using var ms = new MemoryStream();
-        using var writer = new StreamWriter(ms, Encoding.ASCII, leaveOpen: true);
-
-        writer.WriteLine("%PDF-1.4");
-        writer.Flush();
-
-        var offsets = new List<long> { 0 };
-
-        void WriteObj(int id, string body)
-        {
-            offsets.Add(ms.Position);
-            writer.WriteLine($"{id} 0 obj");
-            writer.WriteLine(body);
-            writer.WriteLine("endobj");
-            writer.Flush();
-        }
-
-        WriteObj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-        WriteObj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-        WriteObj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>");
-        WriteObj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
-
-        offsets.Add(ms.Position);
-        writer.WriteLine($"5 0 obj\n<< /Length {streamBytes.Length} >>\nstream");
-        writer.Flush();
-        ms.Write(streamBytes, 0, streamBytes.Length);
-        writer.WriteLine("\nendstream\nendobj");
-        writer.Flush();
-
-        var xrefPos = ms.Position;
-        writer.WriteLine($"xref\n0 {offsets.Count}");
-        writer.WriteLine("0000000000 65535 f ");
-        for (var i = 1; i < offsets.Count; i++)
-            writer.WriteLine($"{offsets[i]:D10} 00000 n ");
-
-        writer.WriteLine($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF");
-        writer.Flush();
-
-        File.WriteAllBytes(filePath, ms.ToArray());
+        WritePdfSinglePage(filePath, Encoding.ASCII.GetBytes(contentSb.ToString()), useHelvetica: false);
     }
 
     private static string EscapePdfString(string input)

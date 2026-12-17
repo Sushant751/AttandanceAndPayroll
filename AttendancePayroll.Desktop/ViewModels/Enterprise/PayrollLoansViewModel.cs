@@ -71,7 +71,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         ReviewMonthAttendanceCommand = new AsyncRelayCommand(OpenAndLoadAttendanceReviewAsync, () => !IsBusy, OnErr);
         LoadAttendanceReviewCommand = new AsyncRelayCommand(LoadAttendanceReviewAsync, () => !IsBusy, OnErr);
         ClearAttendanceFilterCommand = new AsyncRelayCommand(async () => { ReviewFilterEmployee = null; await LoadAttendanceReviewAsync(); }, () => !IsBusy, OnErr);
-        GoToPayrollRunsCommand = new RelayCommand(() => SelectedTabIndex = 1);
+        GoToPayrollRunsCommand = new RelayCommand(() => SelectedTabIndex = 2);
         SaveSalaryCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, SaveSalaryAsync, onError: OnErr);
         ProcessPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, ProcessPayrollAsync, onError: OnErr);
         ApprovePayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollApprove, ApprovePayrollAsync, onError: OnErr);
@@ -155,7 +155,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             OnPropertyChanged(nameof(CanViewPayroll));
             OnPropertyChanged(nameof(CanViewLoans));
             OnPropertyChanged(nameof(CanManagePayslips));
-            SelectedTabIndex = CanViewPayroll ? 1 : 5;
+            if (!CanViewPayroll) SelectedTabIndex = 3;
+            else if (SelectedTabIndex == 0 && SalaryAssignments.Count > 0) SelectedTabIndex = 2;
 
             Employees.Clear(); try { foreach (var e in (await _empService.GetEmployeesAsync(uid, pageSize: 200)).Items) Employees.Add(e); } catch { }
             SelectedEmployee ??= Employees.FirstOrDefault();
@@ -191,7 +192,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
 
     private async Task OpenAndLoadAttendanceReviewAsync()
     {
-        SelectedTabIndex = 0;
+        SelectedTabIndex = 1;
         await LoadAttendanceReviewAsync();
     }
 
@@ -290,8 +291,9 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         var run = param as PayrollRunDto ?? SelectedRun;
         if (run is null) return;
         var list = await _payslipService.GeneratePayslipsForRunAsync(RequireCurrentUserId(_session), run.PayrollRunId);
-        _notifications.ShowSuccess($"Generated {list.Count} payslip(s).");
+        _notifications.ShowSuccess($"Generated {list.Count} payslip(s). Opening Payslips tab...");
         await InitializeAsync();
+        SelectedTabIndex = 3;
     }
 
     private async Task ViewPayslipAsync(object? param)

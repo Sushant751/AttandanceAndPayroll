@@ -47,8 +47,25 @@
                 </Grid>
             </Border>
 
-            <!-- Admin-Only KPI Cards & System Activity -->
+            <!-- Admin-Only Guided Workflow + KPI Cards & System Activity -->
             <StackPanel Visibility="{Binding IsAdminDashboard, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Quick Setup &amp; Monthly Payroll Workflow" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <Button Content="1. Organization" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ORGANIZATION" Margin="0,0,8,4" />
+                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
+                        <Button Content="2. Employees &amp; Logins" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="EMPLOYEES" Margin="0,0,8,4" />
+                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
+                        <Button Content="3. Attendance &amp; Biometric" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ATTENDANCE" Margin="0,0,8,4" />
+                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
+                        <Button Content="4. Shifts &amp; Leaves" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="SHIFTS" Margin="0,0,8,4" />
+                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
+                        <Button Content="5. Payroll &amp; Payslips" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="PAYROLL" Margin="0,0,0,4" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
             <!-- KPI Cards Grid -->
             <UniformGrid Columns="6" Margin="0,0,0,18">
                 <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,10,0">
