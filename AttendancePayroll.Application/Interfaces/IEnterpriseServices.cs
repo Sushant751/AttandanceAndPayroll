@@ -113,7 +113,8 @@ public interface IPayrollService
     Task<IReadOnlyList<StatutoryConfigDto>> GetStatutoryConfigsAsync(Guid actingUserId, CancellationToken ct = default);
     Task<StatutoryConfigDto> SaveStatutoryConfigAsync(Guid actingUserId, StatutoryConfigDto config, CancellationToken ct = default);
     Task<IReadOnlyList<PayrollRunDto>> GetPayrollRunsAsync(Guid actingUserId, int? year = null, CancellationToken ct = default);
-    Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, Guid? employeeId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> GetExistingUnlockedPayrollEmployeesAsync(Guid actingUserId, Guid companyId, int year, int month, Guid? employeeId = null, CancellationToken ct = default);
+    Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, Guid? employeeId = null, bool replaceExistingUnlocked = false, CancellationToken ct = default);
     Task<IReadOnlyList<PayrollDetailDto>> GetPayrollDetailsAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
     Task<PayrollDetailDto> UpdatePayrollDetailAsync(Guid actingUserId, UpdatePayrollDetailRequestDto request, CancellationToken ct = default);
     Task ApprovePayrollAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);

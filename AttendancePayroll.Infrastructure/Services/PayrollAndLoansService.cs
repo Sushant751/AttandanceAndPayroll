@@ -178,7 +178,32 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
             .ToListAsync(ct);
     }
 
-    public async Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, Guid? employeeId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> GetExistingUnlockedPayrollEmployeesAsync(
+        Guid actingUserId, Guid companyId, int year, int month, Guid? employeeId = null, CancellationToken ct = default)
+    {
+        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollView, ct);
+
+        var q = _db.PayrollDetails.AsNoTracking()
+            .Include(d => d.Employee)
+            .Include(d => d.PayrollRun)
+            .Where(d => d.PayrollRun.CompanyId == companyId
+                        && d.PayrollRun.Year == year
+                        && d.PayrollRun.Month == month
+                        && d.PayrollRun.Status != PayrollRunStatus.Locked);
+
+        if (employeeId.HasValue && employeeId.Value != Guid.Empty)
+            q = q.Where(d => d.EmployeeId == employeeId.Value);
+
+        return await q
+            .Select(d => $"{d.Employee.FullName} ({d.Employee.EmployeeCode})")
+            .Distinct()
+            .OrderBy(n => n)
+            .ToListAsync(ct);
+    }
+
+    public async Task<PayrollRunDto> ProcessMonthlyPayrollAsync(
+        Guid actingUserId, Guid companyId, Guid? branchId, int year, int month,
+        Guid? employeeId = null, bool replaceExistingUnlocked = false, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollProcess, ct);
 
@@ -205,6 +230,76 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
         var employees = await empQuery.OrderBy(e => e.EmployeeCode).ToListAsync(ct);
         if (employees.Count == 0)
             throw new DomainException("No active employees found for the selected criteria.");
+
+        var targetEmpIds = employees.Select(e => e.EmployeeId).ToList();
+
+        // Check if unlocked payroll already exists for any target employee in this month
+        var existingDetails = await _db.PayrollDetails
+            .Include(d => d.Employee)
+            .Include(d => d.PayrollRun)
+            .Include(d => d.Earnings)
+            .Include(d => d.Deductions)
+            .Where(d => d.PayrollRun.CompanyId == companyId
+                        && d.PayrollRun.Year == year
+                        && d.PayrollRun.Month == month
+                        && d.PayrollRun.Status != PayrollRunStatus.Locked
+                        && targetEmpIds.Contains(d.EmployeeId))
+            .ToListAsync(ct);
+
+        if (existingDetails.Count > 0)
+        {
+            if (!replaceExistingUnlocked)
+            {
+                var names = string.Join(", ", existingDetails.Select(d => d.Employee.FullName).Distinct());
+                throw new DomainException($"Payroll for {year}-{month:D2} is already processed for: {names}. Confirm delete & re-process to replace.");
+            }
+
+            // Ensure no generated payslip still references any old payroll detail
+            var oldDetailIds = existingDetails.Select(d => d.PayrollDetailId).ToList();
+            var blockingSlip = await _db.Payslips.AsNoTracking()
+                .Include(p => p.Employee)
+                .FirstOrDefaultAsync(p => oldDetailIds.Contains(p.PayrollDetailId), ct);
+            if (blockingSlip is not null)
+            {
+                throw new DomainException(
+                    $"Cannot delete & re-process: Payslip '{blockingSlip.PayslipNumber}' already exists for '{blockingSlip.Employee.FullName}' ({year}-{month:D2}). Delete that payslip with a remark in Tab 4 first.");
+            }
+
+            var affectedRunIds = existingDetails.Select(d => d.PayrollRunId).Distinct().ToList();
+            foreach (var old in existingDetails)
+            {
+                _db.PayrollEarnings.RemoveRange(old.Earnings);
+                _db.PayrollDeductions.RemoveRange(old.Deductions);
+                _db.PayrollDetails.Remove(old);
+            }
+            await _db.SaveChangesAsync(ct);
+
+            // Clean up empty parent runs or recalculate totals on partial runs
+            var affectedRuns = await _db.PayrollRuns
+                .Include(r => r.Details)
+                .Where(r => affectedRunIds.Contains(r.PayrollRunId))
+                .ToListAsync(ct);
+            foreach (var r in affectedRuns)
+            {
+                if (r.Details.Count == 0)
+                {
+                    _db.PayrollRuns.Remove(r);
+                }
+                else
+                {
+                    r.TotalEmployees = r.Details.Count;
+                    r.TotalGross = r.Details.Sum(x => x.GrossEarnings);
+                    r.TotalDeductions = r.Details.Sum(x => x.TotalDeductions);
+                    r.TotalNetPay = r.Details.Sum(x => x.NetSalary);
+                }
+            }
+            await _db.SaveChangesAsync(ct);
+
+            await _audit.LogAsync(actingUserId, null, "PayrollDeletedForReprocess", ModuleCodes.Payroll,
+                nameof(PayrollRun), $"{year}-{month:D2}", null,
+                new { ReplacedEmployees = existingDetails.Select(d => d.Employee.EmployeeCode).Distinct().ToList() },
+                $"Deleted previous unlocked payroll for {existingDetails.Count} employee record(s) in {year}-{month:D2} before re-processing.", ct);
+        }
 
         // Load effective statutory configurations as of periodEnd
         var activeStatConfigs = await _db.StatutoryConfigurations.AsNoTracking()

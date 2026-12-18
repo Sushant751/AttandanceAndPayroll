@@ -261,8 +261,27 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         var comp = (await _orgService.GetCompaniesAsync(uid)).FirstOrDefault();
         if (comp is null) { _notifications.ShowWarning("Create a Company first."); return; }
 
+        var existingEmps = await _payrollService.GetExistingUnlockedPayrollEmployeesAsync(
+            uid, comp.CompanyId, PayrollYear, PayrollMonth, ProcessFilterEmployee?.EmployeeId);
+
+        var replaceExisting = false;
+        if (existingEmps.Count > 0)
+        {
+            var empList = string.Join("\n• ", existingEmps.Take(10));
+            if (existingEmps.Count > 10) empList += $"\n• ...and {existingEmps.Count - 10} more";
+
+            var confirm = System.Windows.MessageBox.Show(
+                $"Payroll for {PayrollYear}-{PayrollMonth:D2} is already processed (unlocked) for:\n\n• {empList}\n\nDo you want to delete the existing unlocked payroll record(s) and re-process?",
+                "Payroll Already Processed — Delete & Re-process?",
+                System.Windows.MessageBoxButton.YesNo,
+                System.Windows.MessageBoxImage.Question);
+
+            if (confirm != System.Windows.MessageBoxResult.Yes) return;
+            replaceExisting = true;
+        }
+
         var run = await _payrollService.ProcessMonthlyPayrollAsync(
-            uid, comp.CompanyId, null, PayrollYear, PayrollMonth, ProcessFilterEmployee?.EmployeeId);
+            uid, comp.CompanyId, null, PayrollYear, PayrollMonth, ProcessFilterEmployee?.EmployeeId, replaceExisting);
         var targetLabel = ProcessFilterEmployee is null ? $"{run.TotalEmployees} employee(s)" : ProcessFilterEmployee.FullName;
         _notifications.ShowSuccess($"Processed payroll {run.Year}-{run.Month:D2} for {targetLabel}: Net Pay ₹{run.TotalNetPay:N2}.");
         await InitializeAsync();
