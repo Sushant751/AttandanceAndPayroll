@@ -194,11 +194,16 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
         if (employeeId.HasValue && employeeId.Value != Guid.Empty)
             q = q.Where(d => d.EmployeeId == employeeId.Value);
 
-        return await q
-            .Select(d => $"{d.Employee.FullName} ({d.Employee.EmployeeCode})")
+        var rows = await q
+            .Select(d => new { d.Employee.FirstName, d.Employee.LastName, d.Employee.EmployeeCode })
             .Distinct()
-            .OrderBy(n => n)
             .ToListAsync(ct);
+
+        return rows
+            .Select(x => $"{x.FirstName} {x.LastName} ({x.EmployeeCode})")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n)
+            .ToList();
     }
 
     public async Task<PayrollRunDto> ProcessMonthlyPayrollAsync(
