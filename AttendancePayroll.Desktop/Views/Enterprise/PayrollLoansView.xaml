@@ -162,21 +162,45 @@
                 </Grid>
             </TabItem>
 
-            <!-- STEP 4: PAYSLIPS -->
+            <!-- STEP 4: PAYSLIPS (AttendoHR Year Selector + Tabular View & PDF) -->
             <TabItem Header="4. Payslips (View &amp; PDF)" Padding="14,8">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <WrapPanel Margin="0,0,0,10" Visibility="{Binding CanManagePayslips, Converter={StaticResource BoolToVis}}">
+                    <!-- AttendoHR-style < Year > Selector + Count Pill + Statutory Chips -->
+                    <Grid Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="4,2" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="◀" Command="{Binding PrevPayslipYearCommand}" Background="Transparent" BorderThickness="0" Padding="8,3" Cursor="Hand" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding PayslipFilterYear}" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" Margin="8,0" />
+                                    <Button Content="▶" Command="{Binding NextPayslipYearCommand}" Background="Transparent" BorderThickness="0" Padding="8,3" Cursor="Hand" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource SelectedSurfaceBrush}" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PayslipsCountLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource InfoSoftBrush}" CornerRadius="8" Padding="8,3" Margin="0,0,6,0"><TextBlock Text="PF" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" /></Border>
+                            <Border Background="{DynamicResource InfoSoftBrush}" CornerRadius="8" Padding="8,3" Margin="0,0,6,0"><TextBlock Text="ESIC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" /></Border>
+                            <Border Background="{DynamicResource InfoSoftBrush}" CornerRadius="8" Padding="8,3" Margin="0,0,6,0"><TextBlock Text="PT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" /></Border>
+                            <Border Background="{DynamicResource InfoSoftBrush}" CornerRadius="8" Padding="8,3"><TextBlock Text="TDS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" /></Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,10" Visibility="{Binding CanManagePayslips, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Delete Remark:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
                         <TextBox Width="380" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayslipDeleteRemark, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Enter mandatory remark before deleting a payslip *" Margin="0,0,10,0" />
                         <TextBlock Text="Duplicate payslips for the same month are blocked. Delete with remark before regenerating." Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
                     </WrapPanel>
 
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding Payslips}" Style="{StaticResource FluentDataGridStyle}">
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding Payslips}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Payslip #" Binding="{Binding PayslipNumber}" Width="165" />
                             <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160" />

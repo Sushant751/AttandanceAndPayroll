@@ -47,22 +47,74 @@
                 </Grid>
             </Border>
 
-            <!-- Admin-Only Guided Workflow + KPI Cards & System Activity -->
+            <!-- Admin-Only AttendoHR 3-Step Visual Workflow Hero + KPI Cards & System Activity -->
             <StackPanel Visibility="{Binding IsAdminDashboard, Converter={StaticResource BoolToVis}}">
-            <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,0,16">
+            <Border Background="{DynamicResource NavyHeroBrush}" CornerRadius="12" Padding="20,18" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="Quick Setup &amp; Monthly Payroll Workflow" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,8" />
-                    <WrapPanel>
-                        <Button Content="1. Organization" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ORGANIZATION" Margin="0,0,8,4" />
-                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
-                        <Button Content="2. Employees &amp; Logins" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="EMPLOYEES" Margin="0,0,8,4" />
-                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
-                        <Button Content="3. Attendance &amp; Biometric" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ATTENDANCE" Margin="0,0,8,4" />
-                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
-                        <Button Content="4. Shifts &amp; Leaves" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="SHIFTS" Margin="0,0,8,4" />
-                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,8,4" Foreground="{DynamicResource MutedTextBrush}" />
-                        <Button Content="5. Payroll &amp; Payslips" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="PAYROLL" Margin="0,0,0,4" />
-                    </WrapPanel>
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel>
+                            <Border Background="{DynamicResource NavyHeroCardBrush}" CornerRadius="12" Padding="10,4" HorizontalAlignment="Left" Margin="0,0,0,6">
+                                <TextBlock Text="HOW IT WORKS  •  FROM PUNCH TO SALARY" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                            </Border>
+                            <TextBlock FontSize="18" FontWeight="Bold">
+                                <Run Text="Attendance, Leave &amp; Payroll — " Foreground="White" />
+                                <Run Text="in one simple flow" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <Button Content="Run Monthly Payroll →"
+                                Command="{Binding QuickNavigateCommand}" CommandParameter="PAYROLL"
+                                Background="{DynamicResource AmberCtaBrush}" Foreground="{DynamicResource AmberCtaTextBrush}"
+                                FontWeight="Bold" FontSize="13" Padding="16,9" BorderThickness="0" Cursor="Hand"
+                                HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button.Resources>
+                                <Style TargetType="Border"><Setter Property="CornerRadius" Value="18" /></Style>
+                            </Button.Resources>
+                        </Button>
+                    </Grid>
+
+                    <UniformGrid Columns="3">
+                        <!-- Step 1 -->
+                        <Border Background="{DynamicResource NavyHeroCardBrush}" CornerRadius="10" Padding="14,12" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="1 · PUNCH &amp; SYNC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                                <TextBlock Text="Biometric &amp; Manual Attendance" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,3,0,6" />
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Border Background="White" CornerRadius="10" Padding="8,2" Margin="0,0,6,4"><TextBlock Text="● Present" FontSize="11" FontWeight="SemiBold" Foreground="#15803D" /></Border>
+                                    <Border Background="White" CornerRadius="10" Padding="8,2" Margin="0,0,6,4"><TextBlock Text="● Late" FontSize="11" FontWeight="SemiBold" Foreground="#B45309" /></Border>
+                                    <Border Background="White" CornerRadius="10" Padding="8,2" Margin="0,0,0,4"><TextBlock Text="● Half day" FontSize="11" FontWeight="SemiBold" Foreground="#0F72B8" /></Border>
+                                </WrapPanel>
+                                <Button Content="Open Attendance →" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="ATTENDANCE" HorizontalAlignment="Left" Padding="10,4" FontSize="11.5" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Step 2 -->
+                        <Border Background="{DynamicResource NavyHeroCardBrush}" CornerRadius="10" Padding="14,12" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="2 · PEOPLE &amp; LEAVES" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                                <TextBlock Text="Employees, Shifts &amp; Approvals" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,3,0,6" />
+                                <TextBlock Text="Register staff logins, assign shifts, and approve leave requests in one place." FontSize="11.5" Foreground="#CBE4F6" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Employees" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="EMPLOYEES" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" />
+                                    <Button Content="Leaves" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="SHIFTS" Padding="10,4" FontSize="11.5" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Step 3 -->
+                        <Border Background="{DynamicResource NavyHeroCardBrush}" CornerRadius="10" Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="3 · SALARY &amp; PAYSLIPS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                                <TextBlock Text="Pro-Rata Payroll &amp; Compliance" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,3,0,6" />
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Border Background="#E7F1F8" CornerRadius="8" Padding="8,2" Margin="0,0,5,4"><TextBlock Text="PF" FontSize="11" FontWeight="Bold" Foreground="#0F72B8" /></Border>
+                                    <Border Background="#E7F1F8" CornerRadius="8" Padding="8,2" Margin="0,0,5,4"><TextBlock Text="ESIC" FontSize="11" FontWeight="Bold" Foreground="#0F72B8" /></Border>
+                                    <Border Background="#E7F1F8" CornerRadius="8" Padding="8,2" Margin="0,0,5,4"><TextBlock Text="PT" FontSize="11" FontWeight="Bold" Foreground="#0F72B8" /></Border>
+                                    <Border Background="#E7F1F8" CornerRadius="8" Padding="8,2" Margin="0,0,0,4"><TextBlock Text="TDS" FontSize="11" FontWeight="Bold" Foreground="#0F72B8" /></Border>
+                                </WrapPanel>
+                                <Button Content="Open Payroll &amp; Slips →" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding QuickNavigateCommand}" CommandParameter="PAYROLL" HorizontalAlignment="Left" Padding="10,4" FontSize="11.5" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
                 </StackPanel>
             </Border>
 

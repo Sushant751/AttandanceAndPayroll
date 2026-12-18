@@ -83,24 +83,24 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- LEFT FLUENT SIDEBAR -->
+            <!-- LEFT OCEAN-NAVY SIDEBAR (AttendoHR Style) -->
             <Border Grid.Column="0"
                     Background="{DynamicResource SidebarBackgroundBrush}"
-                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderBrush="{DynamicResource SidebarDividerBrush}"
                     BorderThickness="0,0,1,0">
                 <DockPanel Margin="14,18">
                     <!-- App Brand Logo -->
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,22">
                         <Image Source="pack://application:,,,/Resources/app-logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Attendance &amp; Payroll" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <TextBlock Text="{Binding CompanyName}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                            <TextBlock Text="Attando HR" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource SidebarTextBrush}" />
+                            <TextBlock Text="{Binding CompanyName}" FontSize="11" Foreground="{DynamicResource SidebarMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="160" />
                         </StackPanel>
                     </StackPanel>
 
                     <!-- Bottom Footer Actions -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                        <Border BorderBrush="{DynamicResource SidebarDividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                             <StackPanel>
                                 <Button Content="Toggle Light / Dark" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleThemeCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6" />
                                 <Button Content="Change Password" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ChangePasswordCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6" />
@@ -126,22 +126,24 @@
                                                 <Setter Property="Template">
                                                     <Setter.Value>
                                                         <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="NavBd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="12,10">
+                                                            <Border x:Name="NavBd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="12,10">
                                                                 <Grid>
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="26" />
                                                                         <ColumnDefinition Width="*" />
                                                                     </Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="{Binding IconGlyph}" FontFamily="{StaticResource IconFontFamily}" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
-                                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock x:Name="NavIcon" Text="{Binding IconGlyph}" FontFamily="{StaticResource IconFontFamily}" FontSize="15" Foreground="{DynamicResource SidebarMutedBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock x:Name="NavTitle" Grid.Column="1" Text="{Binding Title}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource SidebarTextBrush}" VerticalAlignment="Center" />
                                                                 </Grid>
                                                             </Border>
                                                             <ControlTemplate.Triggers>
                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
+                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource SidebarHoverBrush}" />
                                                                 </Trigger>
                                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}" />
+                                                                    <Setter TargetName="NavBd" Property="Background" Value="{DynamicResource SidebarSelectedBrush}" />
+                                                                    <Setter TargetName="NavIcon" Property="Foreground" Value="White" />
+                                                                    <Setter TargetName="NavTitle" Property="FontWeight" Value="SemiBold" />
                                                                 </DataTrigger>
                                                             </ControlTemplate.Triggers>
                                                         </ControlTemplate>

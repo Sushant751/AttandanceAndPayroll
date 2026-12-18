@@ -46,8 +46,9 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     private decimal _loanInterest = 0m;
     private int _loanTenure = 10;
 
-    // Payslip delete remark
+    // Payslip delete remark & year filter (AttendoHR < Year > pill)
     private string _payslipDeleteRemark = string.Empty;
+    private int _payslipFilterYear = IndiaTime.Today.Year;
 
     public PayrollLoansViewModel(
         IPayrollService payrollService,
@@ -85,6 +86,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         ViewPayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, ViewPayslipAsync, onError: OnErr);
         DownloadPayslipPdfCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, DownloadPayslipPdfAsync, onError: OnErr);
         DeletePayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, DeletePayslipAsync, onError: OnErr);
+        PrevPayslipYearCommand = new AsyncRelayCommand(async () => { PayslipFilterYear--; await ReloadPayslipsAsync(); }, () => !IsBusy, OnErr);
+        NextPayslipYearCommand = new AsyncRelayCommand(async () => { PayslipFilterYear++; await ReloadPayslipsAsync(); }, () => !IsBusy, OnErr);
         CreateLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanAdd, CreateLoanAsync, onError: OnErr);
         DisburseLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanApprove, DisburseLoanAsync, onError: OnErr);
     }
@@ -124,6 +127,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public decimal LoanInterest { get => _loanInterest; set => SetProperty(ref _loanInterest, value); }
     public int LoanTenure { get => _loanTenure; set => SetProperty(ref _loanTenure, value); }
     public string PayslipDeleteRemark { get => _payslipDeleteRemark; set => SetProperty(ref _payslipDeleteRemark, value); }
+    public int PayslipFilterYear { get => _payslipFilterYear; set => SetProperty(ref _payslipFilterYear, value); }
+    public string PayslipsCountLabel => $"{Payslips.Count} Payslip{(Payslips.Count == 1 ? "" : "s")} in {PayslipFilterYear}";
 
     private int _selectedTabIndex;
     public int SelectedTabIndex { get => _selectedTabIndex; set => SetProperty(ref _selectedTabIndex, value); }
@@ -149,6 +154,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand ViewPayslipCommand { get; }
     public ICommand DownloadPayslipPdfCommand { get; }
     public ICommand DeletePayslipCommand { get; }
+    public ICommand PrevPayslipYearCommand { get; }
+    public ICommand NextPayslipYearCommand { get; }
     public ICommand CreateLoanCommand { get; }
     public ICommand DisburseLoanCommand { get; }
 
@@ -185,7 +192,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             try { foreach (var l in await _loanService.GetLoansAsync(uid)) Loans.Add(l); } catch { }
 
             Payslips.Clear();
-            try { foreach (var p in await _payslipService.GetPayslipsAsync(uid)) Payslips.Add(p); } catch { }
+            try { foreach (var p in await _payslipService.GetPayslipsAsync(uid, year: PayslipFilterYear)) Payslips.Add(p); } catch { }
+            OnPropertyChanged(nameof(PayslipsCountLabel));
 
             await LoadRunDetailsAsync();
 
@@ -343,6 +351,15 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         _notifications.ShowSuccess($"Generated {list.Count} payslip(s). Opening Payslips tab...");
         await InitializeAsync();
         SelectedTabIndex = 3;
+    }
+
+    private async Task ReloadPayslipsAsync()
+    {
+        if (!_session.IsAuthenticated) return;
+        Payslips.Clear();
+        foreach (var p in await _payslipService.GetPayslipsAsync(RequireCurrentUserId(_session), year: PayslipFilterYear))
+            Payslips.Add(p);
+        OnPropertyChanged(nameof(PayslipsCountLabel));
     }
 
     private async Task ViewPayslipAsync(object? param)
