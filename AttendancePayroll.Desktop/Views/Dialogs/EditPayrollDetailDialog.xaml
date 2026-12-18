@@ -1,0 +1,76 @@
+<Window x:Class="AttendancePayroll.Desktop.Views.Dialogs.EditPayrollDetailDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:AttendancePayroll.Desktop.Behaviors"
+        Title="Edit Employee Payroll"
+        Icon="pack://application:,,,/AttendancePayroll.Desktop;component/Resources/app-logo.ico"
+        Width="500" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
+    <Border Style="{StaticResource FluentCardStyle}" Margin="18" Padding="22">
+        <StackPanel>
+            <TextBlock x:Name="HeaderText" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+            <TextBlock x:Name="SubHeaderText" Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,14" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
+                    <TextBlock Text="Payable Days" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="PayableDaysBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="e.g. 21" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,10">
+                    <TextBlock Text="Bonus / Incentive (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="BonusBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,10">
+                    <TextBlock Text="Arrears (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="ArrearsBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,10">
+                    <TextBlock Text="PF Employee (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="PfBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,10">
+                    <TextBlock Text="ESI Employee (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="EsiBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,10">
+                    <TextBlock Text="Professional Tax (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="PtBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,0,10">
+                    <TextBlock Text="TDS (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="TdsBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,0,10">
+                    <TextBlock Text="Loan / Advance EMI (₹)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="LoanBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="0.00" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Edit Remark (Optional)" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox x:Name="RemarksBox" Style="{StaticResource FluentTextBoxStyle}" behaviors:PlaceholderHelper.Placeholder="Reason for adjustment (recorded in Audit Log)" Margin="0,0,0,16" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" IsCancel="True" Click="OnCancel" Margin="0,0,8,0" MinWidth="85" />
+                <Button Content="Save Changes" Style="{StaticResource PrimaryButtonStyle}" IsDefault="True" Click="OnSave" MinWidth="115" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

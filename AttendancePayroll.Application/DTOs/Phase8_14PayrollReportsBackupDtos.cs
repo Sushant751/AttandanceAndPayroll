@@ -35,6 +35,18 @@ public sealed record PayrollDetailDto(
     decimal ProfessionalTax, decimal TdsAmount, decimal LoanDeduction, decimal UnpaidLeaveDeduction,
     decimal TotalDeductions, decimal NetSalary);
 
+public sealed record UpdatePayrollDetailRequestDto(
+    Guid PayrollDetailId,
+    decimal PayableDays,
+    decimal BonusAmount,
+    decimal ArrearsAmount,
+    decimal PfEmployee,
+    decimal EsiEmployee,
+    decimal ProfessionalTax,
+    decimal TdsAmount,
+    decimal LoanDeduction,
+    string? Remarks);
+
 public sealed record PayslipDto(
     Guid PayslipId, Guid PayrollDetailId, Guid EmployeeId, string EmployeeCode, string EmployeeName,
     int Year, int Month, string PayslipNumber, decimal GrossSalary, decimal TotalDeductions,

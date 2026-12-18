@@ -26,6 +26,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     private PayrollRunDto? _selectedRun;
     private bool _isInitializing;
     private EmployeeListItemDto? _reviewFilterEmployee;
+    private EmployeeListItemDto? _processFilterEmployee;
     private string _attendanceReviewSummary = "Select Year & Month and click 'Load Month Attendance' to review daily employee attendance before generating payroll.";
 
     // Salary Assignment form (PF, ESI, PT are optional and NOT mandatory)
@@ -72,12 +73,15 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         LoadAttendanceReviewCommand = new AsyncRelayCommand(LoadAttendanceReviewAsync, () => !IsBusy, OnErr);
         ClearAttendanceFilterCommand = new AsyncRelayCommand(async () => { ReviewFilterEmployee = null; await LoadAttendanceReviewAsync(); }, () => !IsBusy, OnErr);
         GoToPayrollRunsCommand = new RelayCommand(() => SelectedTabIndex = 2);
+        ClearProcessEmployeeCommand = new RelayCommand(() => ProcessFilterEmployee = null);
         SaveSalaryCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, SaveSalaryAsync, onError: OnErr);
         ProcessPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, ProcessPayrollAsync, onError: OnErr);
+        EditPayrollDetailCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, EditPayrollDetailAsync, onError: OnErr);
         ApprovePayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollApprove, ApprovePayrollAsync, onError: OnErr);
         LockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollLock, LockPayrollAsync, onError: OnErr);
         UnlockPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollReopen, UnlockPayrollAsync, onError: OnErr);
         GeneratePayslipsCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, GeneratePayslipsAsync, onError: OnErr);
+        GenerateSinglePayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, GenerateSinglePayslipAsync, onError: OnErr);
         ViewPayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, ViewPayslipAsync, onError: OnErr);
         DownloadPayslipPdfCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipView, DownloadPayslipPdfAsync, onError: OnErr);
         DeletePayslipCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayslipGenerate, DeletePayslipAsync, onError: OnErr);
@@ -97,6 +101,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public int PayrollYear { get => _payrollYear; set => SetProperty(ref _payrollYear, value); }
     public int PayrollMonth { get => _payrollMonth; set => SetProperty(ref _payrollMonth, value); }
     public EmployeeListItemDto? ReviewFilterEmployee { get => _reviewFilterEmployee; set => SetProperty(ref _reviewFilterEmployee, value); }
+    public EmployeeListItemDto? ProcessFilterEmployee { get => _processFilterEmployee; set => SetProperty(ref _processFilterEmployee, value); }
     public string AttendanceReviewSummary { get => _attendanceReviewSummary; private set => SetProperty(ref _attendanceReviewSummary, value); }
     public PayrollRunDto? SelectedRun
     {
@@ -132,12 +137,15 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand LoadAttendanceReviewCommand { get; }
     public ICommand ClearAttendanceFilterCommand { get; }
     public ICommand GoToPayrollRunsCommand { get; }
+    public ICommand ClearProcessEmployeeCommand { get; }
     public ICommand SaveSalaryCommand { get; }
     public ICommand ProcessPayrollCommand { get; }
+    public ICommand EditPayrollDetailCommand { get; }
     public ICommand ApprovePayrollCommand { get; }
     public ICommand LockPayrollCommand { get; }
     public ICommand UnlockPayrollCommand { get; }
     public ICommand GeneratePayslipsCommand { get; }
+    public ICommand GenerateSinglePayslipCommand { get; }
     public ICommand ViewPayslipCommand { get; }
     public ICommand DownloadPayslipPdfCommand { get; }
     public ICommand DeletePayslipCommand { get; }
@@ -253,10 +261,32 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         var comp = (await _orgService.GetCompaniesAsync(uid)).FirstOrDefault();
         if (comp is null) { _notifications.ShowWarning("Create a Company first."); return; }
 
-        var run = await _payrollService.ProcessMonthlyPayrollAsync(uid, comp.CompanyId, null, PayrollYear, PayrollMonth);
-        _notifications.ShowSuccess($"Processed payroll {run.Year}-{run.Month:D2}: {run.TotalEmployees} employees, Net Pay {run.TotalNetPay:N2}.");
+        var run = await _payrollService.ProcessMonthlyPayrollAsync(
+            uid, comp.CompanyId, null, PayrollYear, PayrollMonth, ProcessFilterEmployee?.EmployeeId);
+        var targetLabel = ProcessFilterEmployee is null ? $"{run.TotalEmployees} employee(s)" : ProcessFilterEmployee.FullName;
+        _notifications.ShowSuccess($"Processed payroll {run.Year}-{run.Month:D2} for {targetLabel}: Net Pay ₹{run.TotalNetPay:N2}.");
         await InitializeAsync();
         SelectedRun = PayrollRuns.FirstOrDefault(r => r.PayrollRunId == run.PayrollRunId);
+    }
+
+    private async Task EditPayrollDetailAsync(object? param)
+    {
+        if (param is not PayrollDetailDto detail) return;
+        var dlg = new EditPayrollDetailDialog(detail) { Owner = System.Windows.Application.Current.MainWindow };
+        if (dlg.ShowDialog() != true || dlg.Result is null) return;
+
+        var updated = await _payrollService.UpdatePayrollDetailAsync(RequireCurrentUserId(_session), dlg.Result);
+        _notifications.ShowSuccess($"Updated payroll for '{updated.EmployeeName}': Net ₹{updated.NetSalary:N2}.");
+        await InitializeAsync();
+    }
+
+    private async Task GenerateSinglePayslipAsync(object? param)
+    {
+        if (param is not PayrollDetailDto detail) return;
+        var ps = await _payslipService.GeneratePayslipForEmployeeAsync(RequireCurrentUserId(_session), detail.PayrollDetailId);
+        _notifications.ShowSuccess($"Generated payslip '{ps.PayslipNumber}' for '{ps.EmployeeName}'.");
+        await InitializeAsync();
+        SelectedTabIndex = 3;
     }
 
     private async Task ApprovePayrollAsync(object? param)

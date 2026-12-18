@@ -178,15 +178,19 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
             .ToListAsync(ct);
     }
 
-    public async Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, CancellationToken ct = default)
+    public async Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, Guid? employeeId = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollProcess, ct);
 
-        // Guard: do not process if period is locked
-        var lockedRun = await _db.PayrollRuns.AsNoTracking().AnyAsync(r =>
-            r.CompanyId == companyId && r.BranchId == branchId && r.Year == year && r.Month == month && r.Status == PayrollRunStatus.Locked, ct);
+        // Guard: do not process if period is locked (for single employee, check only if THAT employee is locked)
+        var lockedRun = employeeId.HasValue && employeeId.Value != Guid.Empty
+            ? await _db.PayrollRuns.AsNoTracking().AnyAsync(r =>
+                r.CompanyId == companyId && r.Year == year && r.Month == month && r.Status == PayrollRunStatus.Locked
+                && r.Details.Any(d => d.EmployeeId == employeeId.Value), ct)
+            : await _db.PayrollRuns.AsNoTracking().AnyAsync(r =>
+                r.CompanyId == companyId && r.BranchId == branchId && r.Year == year && r.Month == month && r.Status == PayrollRunStatus.Locked, ct);
         if (lockedRun)
-            throw new DomainException($"Payroll for {year}-{month:D2} is locked. Authorized reopening is required before reprocessing.");
+            throw new DomainException($"Payroll for {year}-{month:D2} is locked. Unlock it first before reprocessing.");
 
         var periodEnd = new DateTime(year, month, DateTime.DaysInMonth(year, month));
         var daysInMonth = (decimal)DateTime.DaysInMonth(year, month);
@@ -195,10 +199,12 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
             .Where(e => !e.IsDeleted && e.CompanyId == companyId && e.EmploymentStatus == EmploymentStatus.Active);
         if (branchId.HasValue && branchId.Value != Guid.Empty)
             empQuery = empQuery.Where(e => e.BranchId == branchId.Value);
+        if (employeeId.HasValue && employeeId.Value != Guid.Empty)
+            empQuery = empQuery.Where(e => e.EmployeeId == employeeId.Value);
 
         var employees = await empQuery.OrderBy(e => e.EmployeeCode).ToListAsync(ct);
         if (employees.Count == 0)
-            throw new DomainException("No active employees found for the selected company/branch.");
+            throw new DomainException("No active employees found for the selected criteria.");
 
         // Load effective statutory configurations as of periodEnd
         var activeStatConfigs = await _db.StatutoryConfigurations.AsNoTracking()
@@ -459,6 +465,130 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
             d.BonusAmount, d.ArrearsAmount, d.GrossEarnings, d.PfEmployee, d.PfEmployer,
             d.EsiEmployee, d.EsiEmployer, d.ProfessionalTax, d.TdsAmount, d.LoanDeduction,
             d.UnpaidLeaveDeduction, d.TotalDeductions, d.NetSalary)).ToList();
+    }
+
+    public async Task<PayrollDetailDto> UpdatePayrollDetailAsync(Guid actingUserId, UpdatePayrollDetailRequestDto request, CancellationToken ct = default)
+    {
+        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollProcess, ct);
+
+        var detail = await _db.PayrollDetails
+            .Include(d => d.PayrollRun).ThenInclude(r => r.Details)
+            .Include(d => d.Employee).ThenInclude(e => e.Department)
+            .Include(d => d.Employee).ThenInclude(e => e.Designation)
+            .Include(d => d.Earnings)
+            .Include(d => d.Deductions)
+            .FirstOrDefaultAsync(d => d.PayrollDetailId == request.PayrollDetailId, ct)
+            ?? throw new EntityNotFoundException(nameof(PayrollDetail), request.PayrollDetailId);
+
+        if (detail.PayrollRun.Status == PayrollRunStatus.Locked)
+            throw new DomainException("This payroll run is locked. Unlock it first before editing employee payroll.");
+
+        var daysInMonth = detail.WorkingDays > 0 ? detail.WorkingDays : DateTime.DaysInMonth(detail.PayrollRun.Year, detail.PayrollRun.Month);
+        var payableDays = Math.Clamp(request.PayableDays, 0m, daysInMonth);
+        var unpaidDays = Math.Max(0m, daysInMonth - payableDays);
+
+        var periodEnd = new DateTime(detail.PayrollRun.Year, detail.PayrollRun.Month, DateTime.DaysInMonth(detail.PayrollRun.Year, detail.PayrollRun.Month));
+        var salary = await _db.EmployeeSalaryAssignments.AsNoTracking()
+            .Where(a => a.EmployeeId == detail.EmployeeId && a.IsActive && a.EffectiveFrom <= periodEnd)
+            .OrderByDescending(a => a.EffectiveFrom)
+            .FirstOrDefaultAsync(ct);
+
+        decimal baseGross;
+        var ratio = daysInMonth > 0 ? payableDays / daysInMonth : 0m;
+
+        _db.PayrollEarnings.RemoveRange(detail.Earnings);
+        if (salary is not null)
+        {
+            var earnedBasic = RoundMoney(salary.BasicSalary * ratio);
+            var earnedHra = RoundMoney(salary.HraAmount * ratio);
+            var earnedConv = RoundMoney(salary.ConveyanceAmount * ratio);
+            var earnedMed = RoundMoney(salary.MedicalAllowance * ratio);
+            var earnedSpec = RoundMoney(salary.SpecialAllowance * ratio);
+            var earnedOther = RoundMoney(salary.OtherAllowances * ratio);
+            baseGross = RoundMoney(earnedBasic + earnedHra + earnedConv + earnedMed + earnedSpec + earnedOther + detail.OvertimeAmount);
+
+            void AddEarn(string code, string name, decimal amt)
+            {
+                if (amt <= 0m) return;
+                _db.PayrollEarnings.Add(new PayrollEarning
+                {
+                    PayrollEarningId = Guid.NewGuid(),
+                    PayrollDetailId = detail.PayrollDetailId,
+                    ComponentCode = code,
+                    ComponentName = name,
+                    Amount = amt
+                });
+            }
+            AddEarn("BASIC", "Basic Salary", earnedBasic);
+            AddEarn("HRA", "House Rent Allowance", earnedHra);
+            AddEarn("CONV", "Conveyance Allowance", earnedConv);
+            AddEarn("MED", "Medical Allowance", earnedMed);
+            AddEarn("SPEC", "Special Allowance", earnedSpec);
+            AddEarn("OTHER", "Other Allowances", earnedOther);
+            AddEarn("OT", "Overtime Pay", detail.OvertimeAmount);
+            AddEarn("BONUS", "Bonus / Incentive", Math.Max(0m, request.BonusAmount));
+            AddEarn("ARREARS", "Arrears", Math.Max(0m, request.ArrearsAmount));
+            detail.UnpaidLeaveDeduction = RoundMoney(salary.MonthlyGross * (unpaidDays / daysInMonth));
+        }
+        else
+        {
+            baseGross = detail.GrossEarnings - detail.BonusAmount - detail.ArrearsAmount;
+        }
+
+        detail.PayableDays = payableDays;
+        detail.UnpaidDays = unpaidDays;
+        detail.BonusAmount = Math.Max(0m, RoundMoney(request.BonusAmount));
+        detail.ArrearsAmount = Math.Max(0m, RoundMoney(request.ArrearsAmount));
+        detail.GrossEarnings = RoundMoney(baseGross + detail.BonusAmount + detail.ArrearsAmount);
+
+        detail.PfEmployee = Math.Max(0m, RoundMoney(request.PfEmployee));
+        detail.EsiEmployee = Math.Max(0m, RoundMoney(request.EsiEmployee));
+        detail.ProfessionalTax = Math.Max(0m, RoundMoney(request.ProfessionalTax));
+        detail.TdsAmount = Math.Max(0m, RoundMoney(request.TdsAmount));
+        detail.LoanDeduction = Math.Max(0m, RoundMoney(request.LoanDeduction));
+        detail.TotalDeductions = RoundMoney(detail.PfEmployee + detail.EsiEmployee + detail.ProfessionalTax + detail.TdsAmount + detail.LoanDeduction);
+        detail.NetSalary = Math.Max(0m, RoundMoney(detail.GrossEarnings - detail.TotalDeductions));
+
+        _db.PayrollDeductions.RemoveRange(detail.Deductions);
+        void AddDed(string code, string name, decimal amt)
+        {
+            if (amt <= 0m) return;
+            _db.PayrollDeductions.Add(new PayrollDeduction
+            {
+                PayrollDeductionId = Guid.NewGuid(),
+                PayrollDetailId = detail.PayrollDetailId,
+                ComponentCode = code,
+                ComponentName = name,
+                Amount = amt
+            });
+        }
+        AddDed("EPF", "Provident Fund (EPF)", detail.PfEmployee);
+        AddDed("ESI", "Employee State Insurance (ESI)", detail.EsiEmployee);
+        AddDed("PT", "Professional Tax (PT)", detail.ProfessionalTax);
+        AddDed("TDS", "Income Tax (TDS)", detail.TdsAmount);
+        AddDed("LOAN", "Loan / Advance EMI", detail.LoanDeduction);
+
+        detail.PayrollRun.TotalGross = detail.PayrollRun.Details.Sum(x => x.GrossEarnings);
+        detail.PayrollRun.TotalDeductions = detail.PayrollRun.Details.Sum(x => x.TotalDeductions);
+        detail.PayrollRun.TotalNetPay = detail.PayrollRun.Details.Sum(x => x.NetSalary);
+        if (detail.PayrollRun.Status == PayrollRunStatus.Approved)
+            detail.PayrollRun.Status = PayrollRunStatus.PreviewGenerated;
+
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(actingUserId, null, "PayrollDetailEdited", ModuleCodes.Payroll,
+            nameof(PayrollDetail), detail.PayrollDetailId.ToString(), null,
+            new { detail.Employee.EmployeeCode, detail.PayableDays, detail.GrossEarnings, detail.TotalDeductions, detail.NetSalary, request.Remarks },
+            $"Edited payroll for '{detail.Employee.FullName}' ({detail.PayrollRun.Year}-{detail.PayrollRun.Month:D2}): Net {detail.NetSalary:N2}.", ct);
+
+        return new PayrollDetailDto(
+            detail.PayrollDetailId, detail.EmployeeId, detail.Employee.EmployeeCode, detail.Employee.FullName,
+            detail.Employee.Department.DepartmentName, detail.Employee.Designation.DesignationName,
+            detail.WorkingDays, detail.PayableDays, detail.UnpaidDays, detail.OvertimeHours, detail.OvertimeAmount,
+            detail.BonusAmount, detail.ArrearsAmount, detail.GrossEarnings,
+            detail.PfEmployee, detail.PfEmployer, detail.EsiEmployee, detail.EsiEmployer,
+            detail.ProfessionalTax, detail.TdsAmount, detail.LoanDeduction, detail.UnpaidLeaveDeduction,
+            detail.TotalDeductions, detail.NetSalary);
     }
 
     public async Task ApprovePayrollAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default)

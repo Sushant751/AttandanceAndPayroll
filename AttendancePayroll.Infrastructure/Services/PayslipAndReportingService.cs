@@ -100,6 +100,66 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
         return generated;
     }
 
+    public async Task<PayslipDto> GeneratePayslipForEmployeeAsync(Guid actingUserId, Guid payrollDetailId, CancellationToken ct = default)
+    {
+        await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipGenerate, ct);
+
+        var detail = await _db.PayrollDetails
+            .Include(d => d.PayrollRun)
+            .Include(d => d.Employee)
+            .FirstOrDefaultAsync(d => d.PayrollDetailId == payrollDetailId, ct)
+            ?? throw new EntityNotFoundException(nameof(PayrollDetail), payrollDetailId);
+
+        var run = detail.PayrollRun;
+        if (run.Status != PayrollRunStatus.Approved && run.Status != PayrollRunStatus.Locked)
+            throw new DomainException("Approve the payroll run first before generating a payslip.");
+
+        var payslipNumber = $"PS-{run.Year}{run.Month:D2}-{detail.Employee.EmployeeCode}";
+        var existing = await _db.Payslips.AsNoTracking().FirstOrDefaultAsync(
+            p => (p.EmployeeId == detail.EmployeeId && p.Year == run.Year && p.Month == run.Month)
+                 || p.PayslipNumber == payslipNumber, ct);
+
+        if (existing is not null)
+        {
+            throw new DomainException(
+                $"Duplicate payslip blocked: Payslip '{existing.PayslipNumber}' already exists for '{detail.Employee.FullName}' for {run.Year}-{run.Month:D2}. Delete the existing payslip with a remark first before regenerating.");
+        }
+
+        var created = new Payslip
+        {
+            PayslipId = Guid.NewGuid(),
+            PayrollDetailId = detail.PayrollDetailId,
+            EmployeeId = detail.EmployeeId,
+            Year = run.Year,
+            Month = run.Month,
+            PayslipNumber = payslipNumber,
+            GrossSalary = detail.GrossEarnings,
+            TotalDeductions = detail.TotalDeductions,
+            NetSalary = detail.NetSalary,
+            AmountInWords = NumberToIndianWords(detail.NetSalary),
+            GeneratedAtUtc = DateTime.UtcNow,
+            GeneratedBy = actingUserId
+        };
+        await _db.Payslips.AddAsync(created, ct);
+        await _db.SaveChangesAsync(ct);
+
+        await _notifications.CreateAsync(detail.Employee.UserId, NotificationCategory.Payslip,
+            $"Payslip Available ({run.Year}-{run.Month:D2})",
+            $"Your payslip {created.PayslipNumber} (Net Pay: {created.NetSalary:N2}) is ready to download.", ct);
+
+        await _audit.LogAsync(actingUserId, null, "PayslipGeneratedSingle", ModuleCodes.Payslips,
+            nameof(Payslip), created.PayslipId.ToString(), null,
+            new { created.PayslipNumber, detail.Employee.EmployeeCode, created.NetSalary },
+            $"Generated individual payslip '{created.PayslipNumber}' for '{detail.Employee.FullName}'.", ct);
+
+        return new PayslipDto(
+            created.PayslipId, created.PayrollDetailId, created.EmployeeId,
+            detail.Employee.EmployeeCode, detail.Employee.FullName,
+            created.Year, created.Month, created.PayslipNumber,
+            created.GrossSalary, created.TotalDeductions, created.NetSalary,
+            created.AmountInWords, created.GeneratedAtUtc);
+    }
+
     public async Task DeletePayslipAsync(Guid actingUserId, Guid payslipId, string remark, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayslipGenerate, ct);

@@ -106,16 +106,17 @@
                     </Grid.RowDefinitions>
 
                     <WrapPanel Margin="0,0,0,10">
-                        <TextBlock Text="Year:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox Width="75" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,10,6" />
-                        <TextBlock Text="Month (1-12):" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox Width="60" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,10,6" />
-                        <Button Content="Review Attendance" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReviewMonthAttendanceCommand}" Margin="0,0,8,6" />
-                        <Button Content="Process Monthly Payroll" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ProcessPayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Approve Selected" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApprovePayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Lock Selected" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LockPayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Unlock Selected" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding UnlockPayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Generate Payslips →" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GeneratePayslipsCommand}" Margin="0,0,0,6" />
+                        <TextBlock Text="Year:" VerticalAlignment="Center" Margin="0,0,5,6" />
+                        <TextBox Width="65" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,8,6" />
+                        <TextBlock Text="Month:" VerticalAlignment="Center" Margin="0,0,5,6" />
+                        <TextBox Width="50" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,8,6" />
+                        <ComboBox Width="165" ItemsSource="{Binding Employees}" SelectedItem="{Binding ProcessFilterEmployee}" DisplayMemberPath="FullName" Padding="6,5" ToolTip="Pick 1 employee OR leave blank for All Employees" Margin="0,0,4,6" />
+                        <Button Content="All" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearProcessEmployeeCommand}" ToolTip="Clear selection to process All Employees" Padding="10,6" Margin="0,0,8,6" />
+                        <Button Content="Run Payroll" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ProcessPayrollCommand}" Margin="0,0,8,6" />
+                        <Button Content="Approve" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApprovePayrollCommand}" Margin="0,0,6,6" />
+                        <Button Content="Lock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LockPayrollCommand}" Margin="0,0,6,6" />
+                        <Button Content="Unlock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding UnlockPayrollCommand}" Margin="0,0,8,6" />
+                        <Button Content="Generate All Slips →" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GeneratePayslipsCommand}" Margin="0,0,0,6" />
                     </WrapPanel>
 
                     <DataGrid Grid.Row="1" ItemsSource="{Binding PayrollRuns}" SelectedItem="{Binding SelectedRun}" Style="{StaticResource FluentDataGridStyle}" Margin="0,0,0,10">
@@ -143,9 +144,19 @@
                             <DataGridTextColumn Header="PF" Binding="{Binding PfEmployee, StringFormat='N2'}" Width="70" />
                             <DataGridTextColumn Header="ESI" Binding="{Binding EsiEmployee, StringFormat='N2'}" Width="65" />
                             <DataGridTextColumn Header="PT" Binding="{Binding ProfessionalTax, StringFormat='N2'}" Width="60" />
-                            <DataGridTextColumn Header="TDS" Binding="{Binding TdsAmount, StringFormat='N2'}" Width="70" />
-                            <DataGridTextColumn Header="Loan" Binding="{Binding LoanDeduction, StringFormat='N2'}" Width="75" />
-                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="*" />
+                            <DataGridTextColumn Header="TDS" Binding="{Binding TdsAmount, StringFormat='N2'}" Width="65" />
+                            <DataGridTextColumn Header="Loan" Binding="{Binding LoanDeduction, StringFormat='N2'}" Width="70" />
+                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="95" />
+                            <DataGridTemplateColumn Header="Actions (Per Employee)" Width="175">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Edit" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.EditPayrollDetailCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                            <Button Content="Generate Slip" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.GenerateSinglePayslipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

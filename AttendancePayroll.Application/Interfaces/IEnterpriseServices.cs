@@ -113,8 +113,9 @@ public interface IPayrollService
     Task<IReadOnlyList<StatutoryConfigDto>> GetStatutoryConfigsAsync(Guid actingUserId, CancellationToken ct = default);
     Task<StatutoryConfigDto> SaveStatutoryConfigAsync(Guid actingUserId, StatutoryConfigDto config, CancellationToken ct = default);
     Task<IReadOnlyList<PayrollRunDto>> GetPayrollRunsAsync(Guid actingUserId, int? year = null, CancellationToken ct = default);
-    Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, CancellationToken ct = default);
+    Task<PayrollRunDto> ProcessMonthlyPayrollAsync(Guid actingUserId, Guid companyId, Guid? branchId, int year, int month, Guid? employeeId = null, CancellationToken ct = default);
     Task<IReadOnlyList<PayrollDetailDto>> GetPayrollDetailsAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
+    Task<PayrollDetailDto> UpdatePayrollDetailAsync(Guid actingUserId, UpdatePayrollDetailRequestDto request, CancellationToken ct = default);
     Task ApprovePayrollAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
     Task LockPayrollAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
     Task ReopenPayrollAsync(Guid actingUserId, Guid payrollRunId, string reason, CancellationToken ct = default);
@@ -131,6 +132,7 @@ public interface ILoanService
 public interface IPayslipService
 {
     Task<IReadOnlyList<PayslipDto>> GeneratePayslipsForRunAsync(Guid actingUserId, Guid payrollRunId, CancellationToken ct = default);
+    Task<PayslipDto> GeneratePayslipForEmployeeAsync(Guid actingUserId, Guid payrollDetailId, CancellationToken ct = default);
     Task<IReadOnlyList<PayslipDto>> GetPayslipsAsync(Guid actingUserId, Guid? employeeId = null, int? year = null, int? month = null, CancellationToken ct = default);
     Task<PayslipDetailViewDto> GetPayslipDetailAsync(Guid actingUserId, Guid payslipId, CancellationToken ct = default);
     Task ExportPayslipPdfAsync(Guid actingUserId, Guid payslipId, string filePath, CancellationToken ct = default);
