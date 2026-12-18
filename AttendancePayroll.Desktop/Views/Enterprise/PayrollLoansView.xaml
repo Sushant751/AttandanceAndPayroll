@@ -6,18 +6,59 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Margin="0,0,0,14">
+        <!-- Page Header -->
+        <Grid Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock Text="Payroll, Payslips &amp; Loans" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Follow the numbered tabs in order: 1. Set Salaries → 2. Review Attendance → 3. Process &amp; Approve Payroll → 4. View &amp; Download Payslips." Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="Payroll, Payslips &amp; Compliance" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Simple 4-step monthly payroll — configure salaries, review IST attendance, run/edit/lock payroll, and issue professional PDF payslips." Style="{StaticResource CaptionTextStyle}" />
             </StackPanel>
             <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </Grid>
 
-        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+        <!-- AttendoHR Interactive 4-Step Payroll Stepper (Admin Only) -->
+        <Border Grid.Row="1" Background="{DynamicResource NavyHeroBrush}" CornerRadius="10" Padding="14,10" Margin="0,0,0,12"
+                Visibility="{Binding CanViewPayroll, Converter={StaticResource BoolToVis}}">
+            <UniformGrid Columns="4">
+                <Button Command="{Binding SelectStepCommand}" CommandParameter="0" Background="{DynamicResource NavyHeroCardBrush}" BorderThickness="0" Padding="12,8" Margin="0,0,8,0" Cursor="Hand" HorizontalContentAlignment="Left">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="8" /></Style></Button.Resources>
+                    <StackPanel>
+                        <TextBlock Text="STEP 1" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                        <TextBlock Text="Employee Salaries" FontSize="13" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock Text="{Binding SalaryCountSummary}" FontSize="11" Foreground="#B9DCF3" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding SelectStepCommand}" CommandParameter="1" Background="{DynamicResource NavyHeroCardBrush}" BorderThickness="0" Padding="12,8" Margin="0,0,8,0" Cursor="Hand" HorizontalContentAlignment="Left">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="8" /></Style></Button.Resources>
+                    <StackPanel>
+                        <TextBlock Text="STEP 2" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                        <TextBlock Text="Review Attendance" FontSize="13" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock Text="Check Present / Leave / Absent" FontSize="11" Foreground="#B9DCF3" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding SelectStepCommand}" CommandParameter="2" Background="{DynamicResource NavyHeroCardBrush}" BorderThickness="0" Padding="12,8" Margin="0,0,8,0" Cursor="Hand" HorizontalContentAlignment="Left">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="8" /></Style></Button.Resources>
+                    <StackPanel>
+                        <TextBlock Text="STEP 3" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberCtaBrush}" />
+                        <TextBlock Text="Run &amp; Approve Payroll" FontSize="13" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock Text="1 Employee or All • Edit • Lock" FontSize="11" Foreground="#B9DCF3" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding SelectStepCommand}" CommandParameter="3" Background="{DynamicResource NavyHeroCardBrush}" BorderThickness="0" Padding="12,8" Cursor="Hand" HorizontalContentAlignment="Left">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="8" /></Style></Button.Resources>
+                    <StackPanel>
+                        <TextBlock Text="STEP 4" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource NavyHeroAccentBrush}" />
+                        <TextBlock Text="Payslips (View &amp; PDF)" FontSize="13" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock Text="{Binding PayslipsCountLabel}" FontSize="11" Foreground="#B9DCF3" />
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+        </Border>
+
+        <TabControl Grid.Row="2" SelectedIndex="{Binding SelectedTabIndex}" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
             <!-- STEP 1: EMPLOYEE SALARIES -->
             <TabItem Header="1. Employee Salaries" Padding="14,8" Visibility="{Binding CanViewPayroll, Converter={StaticResource BoolToVis}}">
                 <Grid Margin="14">
@@ -25,28 +66,71 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <WrapPanel Margin="0,0,0,12">
-                        <ComboBox Width="170" ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}" DisplayMemberPath="FullName" Padding="6,5" Margin="0,0,6,6" />
-                        <TextBox Width="100" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding BasicSalary, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Basic Salary" ToolTip="Basic" Margin="0,0,6,6" />
-                        <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding HraAmount, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="HRA" ToolTip="HRA" Margin="0,0,6,6" />
-                        <TextBox Width="90" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Conveyance, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Conveyance" ToolTip="Conveyance" Margin="0,0,6,6" />
-                        <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Medical, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Medical" ToolTip="Medical" Margin="0,0,6,6" />
-                        <TextBox Width="100" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Special, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Special Allow" ToolTip="Special Allow" Margin="0,0,10,6" />
-                        <CheckBox Content="PF (Optional)" IsChecked="{Binding IsPfApplicable}" VerticalAlignment="Center" Margin="0,0,10,6" />
-                        <CheckBox Content="ESI (Optional)" IsChecked="{Binding IsEsiApplicable}" VerticalAlignment="Center" Margin="0,0,10,6" />
-                        <CheckBox Content="PT (Optional)" IsChecked="{Binding IsPtApplicable}" VerticalAlignment="Center" Margin="0,0,8,6" />
-                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StateForPt, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="PT State (Opt)" ToolTip="Optional State for Professional Tax" Margin="0,0,8,6" />
-                        <Button Content="Save Salary Assignment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveSalaryCommand}" Margin="0,0,0,6" />
-                    </WrapPanel>
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding SalaryAssignments}" Style="{StaticResource FluentDataGridStyle}">
+
+                    <!-- Clean Labeled Salary Editor Card -->
+                    <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Assign or Update Employee Salary Structure (Click any row below to edit)" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="14" Padding="12,4" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding PreviewMonthlyGross, StringFormat='Monthly Gross: ₹ {0:N2}'}" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                            </Grid>
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Employee" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <ComboBox Width="180" ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}" DisplayMemberPath="FullName" Padding="6,5" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Basic Salary (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="105" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding BasicSalary, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Basic" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="HRA (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="90" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding HraAmount, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="HRA" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Conveyance (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="95" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Conveyance, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Conveyance" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Medical (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Medical, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Medical" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Special Allow (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="100" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Special, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Special" />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel>
+                                <TextBlock Text="Optional Deductions:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="0,0,8,4">
+                                    <CheckBox Content="PF (Optional)" IsChecked="{Binding IsPfApplicable}" VerticalAlignment="Center" />
+                                </Border>
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="0,0,8,4">
+                                    <CheckBox Content="ESIC (Optional)" IsChecked="{Binding IsEsiApplicable}" VerticalAlignment="Center" />
+                                </Border>
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="0,0,8,4">
+                                    <CheckBox Content="PT (Optional)" IsChecked="{Binding IsPtApplicable}" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBox Width="130" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StateForPt, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="PT State (Opt)" ToolTip="Optional State for Professional Tax" Margin="0,0,12,4" />
+                                <Button Content="Save Salary Structure" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveSalaryCommand}" Margin="0,0,0,4" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding SalaryAssignments}" SelectedItem="{Binding SelectedSalaryAssignment}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Code" Binding="{Binding EmployeeCode}" Width="90" />
-                            <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="165" />
-                            <DataGridTextColumn Header="Basic" Binding="{Binding BasicSalary, StringFormat='N2'}" Width="105" />
-                            <DataGridTextColumn Header="HRA" Binding="{Binding HraAmount, StringFormat='N2'}" Width="95" />
-                            <DataGridTextColumn Header="Monthly Gross" Binding="{Binding MonthlyGross, StringFormat='N2'}" Width="120" />
-                            <DataGridTextColumn Header="PF" Binding="{Binding IsPfApplicable}" Width="55" />
-                            <DataGridTextColumn Header="ESI" Binding="{Binding IsEsiApplicable}" Width="55" />
+                            <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="175" />
+                            <DataGridTextColumn Header="Basic (₹)" Binding="{Binding BasicSalary, StringFormat='N2'}" Width="105" />
+                            <DataGridTextColumn Header="HRA (₹)" Binding="{Binding HraAmount, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Monthly Gross (₹)" Binding="{Binding MonthlyGross, StringFormat='N2'}" Width="135" />
+                            <DataGridTextColumn Header="PF" Binding="{Binding IsPfApplicable}" Width="60" />
+                            <DataGridTextColumn Header="ESIC" Binding="{Binding IsEsiApplicable}" Width="60" />
+                            <DataGridTextColumn Header="PT" Binding="{Binding IsPtApplicable}" Width="55" />
                             <DataGridTextColumn Header="PT State" Binding="{Binding StateForPt}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -62,20 +146,57 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <WrapPanel Margin="0,0,0,10">
-                        <TextBlock Text="Year:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox Width="75" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,10,6" />
-                        <TextBlock Text="Month (1-12):" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox Width="60" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,10,6" />
-                        <ComboBox Width="180" ItemsSource="{Binding Employees}" SelectedItem="{Binding ReviewFilterEmployee}" DisplayMemberPath="FullName" Padding="6,5" ToolTip="Filter by Employee (optional)" Margin="0,0,8,6" />
-                        <Button Content="Load Month Attendance" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadAttendanceReviewCommand}" Margin="0,0,8,6" />
-                        <Button Content="All Employees" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearAttendanceFilterCommand}" Margin="0,0,8,6" />
-                        <Button Content="Next: Process Payroll →" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GoToPayrollRunsCommand}" Margin="0,0,0,6" />
-                    </WrapPanel>
-
-                    <Border Grid.Row="1" Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
-                        <TextBlock Text="{Binding AttendanceReviewSummary}" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                    <!-- Filter Toolbar -->
+                    <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                        <WrapPanel>
+                            <TextBlock Text="Year:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,4" />
+                            <TextBox Width="70" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,10,4" />
+                            <TextBlock Text="Month:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,4" />
+                            <TextBox Width="55" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,10,4" />
+                            <ComboBox Width="180" ItemsSource="{Binding Employees}" SelectedItem="{Binding ReviewFilterEmployee}" DisplayMemberPath="FullName" Padding="6,5" ToolTip="Filter by Employee (optional)" Margin="0,0,8,4" />
+                            <Button Content="Load Month Attendance" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadAttendanceReviewCommand}" Margin="0,0,8,4" />
+                            <Button Content="All Employees" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearAttendanceFilterCommand}" Margin="0,0,12,4" />
+                            <Button Content="Next: Run Payroll →" Command="{Binding GoToPayrollRunsCommand}"
+                                    Background="{DynamicResource AmberCtaBrush}" Foreground="{DynamicResource AmberCtaTextBrush}"
+                                    FontWeight="Bold" Padding="14,7" BorderThickness="0" Cursor="Hand" Margin="0,0,0,4">
+                                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="14" /></Style></Button.Resources>
+                            </Button>
+                        </WrapPanel>
                     </Border>
+
+                    <!-- AttendoHR Colored-Dot Attendance KPI Strip -->
+                    <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="● PRESENT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock Text="{Binding ReviewPresentCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource InfoSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="● HALF DAY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource InfoBrush}" />
+                                <TextBlock Text="{Binding ReviewHalfDayCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource WarningSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="● LEAVE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
+                                <TextBlock Text="{Binding ReviewLeaveCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="● ABSENT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" />
+                                <TextBlock Text="{Binding ReviewAbsentCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                            <StackPanel>
+                                <TextBlock Text="● MISSING PUNCH" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding ReviewMissingCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
 
                     <DataGrid Grid.Row="2" ItemsSource="{Binding ReviewAttendanceRecords}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
@@ -96,57 +217,104 @@
             </TabItem>
 
             <!-- STEP 3: PROCESS & APPROVE PAYROLL -->
-            <TabItem Header="3. Process &amp; Approve Payroll" Padding="14,8" Visibility="{Binding CanViewPayroll, Converter={StaticResource BoolToVis}}">
+            <TabItem Header="3. Run &amp; Approve Payroll" Padding="14,8" Visibility="{Binding CanViewPayroll, Converter={StaticResource BoolToVis}}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="0.8*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="1.2*" />
                     </Grid.RowDefinitions>
 
-                    <WrapPanel Margin="0,0,0,10">
-                        <TextBlock Text="Year:" VerticalAlignment="Center" Margin="0,0,5,6" />
-                        <TextBox Width="65" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,8,6" />
-                        <TextBlock Text="Month:" VerticalAlignment="Center" Margin="0,0,5,6" />
-                        <TextBox Width="50" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,8,6" />
-                        <ComboBox Width="165" ItemsSource="{Binding Employees}" SelectedItem="{Binding ProcessFilterEmployee}" DisplayMemberPath="FullName" Padding="6,5" ToolTip="Pick 1 employee OR leave blank for All Employees" Margin="0,0,4,6" />
-                        <Button Content="All" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearProcessEmployeeCommand}" ToolTip="Clear selection to process All Employees" Padding="10,6" Margin="0,0,8,6" />
-                        <Button Content="Run Payroll" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ProcessPayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Approve" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApprovePayrollCommand}" Margin="0,0,6,6" />
-                        <Button Content="Lock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LockPayrollCommand}" Margin="0,0,6,6" />
-                        <Button Content="Unlock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding UnlockPayrollCommand}" Margin="0,0,8,6" />
-                        <Button Content="Generate All Slips →" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GeneratePayslipsCommand}" Margin="0,0,0,6" />
-                    </WrapPanel>
+                    <!-- Clean 2-Group Command Toolbar Card -->
+                    <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                        <Grid>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="Year:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,5,4" />
+                                <TextBox Width="65" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollYear, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Year" Margin="0,0,8,4" />
+                                <TextBlock Text="Month:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,5,4" />
+                                <TextBox Width="50" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayrollMonth, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="MM" Margin="0,0,8,4" />
+                                <ComboBox Width="165" ItemsSource="{Binding Employees}" SelectedItem="{Binding ProcessFilterEmployee}" DisplayMemberPath="FullName" Padding="6,5" ToolTip="Pick 1 employee OR click All for all employees" Margin="0,0,4,4" />
+                                <Button Content="All" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearProcessEmployeeCommand}" ToolTip="Process All Employees" Padding="10,6" Margin="0,0,10,4" />
+                                <Button Content="▶ Run Payroll" Command="{Binding ProcessPayrollCommand}"
+                                        Background="{DynamicResource AmberCtaBrush}" Foreground="{DynamicResource AmberCtaTextBrush}"
+                                        FontWeight="Bold" Padding="14,7" BorderThickness="0" Cursor="Hand" Margin="0,0,14,4">
+                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="14" /></Style></Button.Resources>
+                                </Button>
+                                <Button Content="✓ Approve" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApprovePayrollCommand}" Margin="0,0,6,4" />
+                                <Button Content="Lock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LockPayrollCommand}" Margin="0,0,6,4" />
+                                <Button Content="Unlock" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding UnlockPayrollCommand}" Margin="0,0,8,4" />
+                                <Button Content="Generate All Slips →" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding GeneratePayslipsCommand}" Margin="0,0,0,4" />
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
 
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding PayrollRuns}" SelectedItem="{Binding SelectedRun}" Style="{StaticResource FluentDataGridStyle}" Margin="0,0,0,10">
+                    <!-- Selected Run Live KPI Cards -->
+                    <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="RUN STATUS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Text="{Binding SelectedRunStatus}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="EMPLOYEES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Text="{Binding SelectedRunEmployees}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="TOTAL GROSS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock Text="{Binding SelectedRunGross, StringFormat='₹ {0:N2}'}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="TOTAL DEDUCTIONS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" />
+                                <TextBlock Text="{Binding SelectedRunDeductions, StringFormat='₹ {0:N2}'}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SelectedSurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                            <StackPanel>
+                                <TextBlock Text="NET PAYABLE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                <TextBlock Text="{Binding SelectedRunNet, StringFormat='₹ {0:N2}'}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <TextBlock Grid.Row="2" Text="Payroll Runs (Select a run to inspect, approve, lock/unlock, or generate payslips)" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Margin="0,0,0,4" />
+
+                    <DataGrid Grid.Row="3" ItemsSource="{Binding PayrollRuns}" SelectedItem="{Binding SelectedRun}" Style="{StaticResource FluentDataGridStyle}" Margin="0,0,0,10">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="70" />
-                            <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="70" />
+                            <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="65" />
+                            <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="65" />
                             <DataGridTextColumn Header="Company" Binding="{Binding CompanyName}" Width="165" />
                             <DataGridTextColumn Header="Employees" Binding="{Binding TotalEmployees}" Width="85" />
-                            <DataGridTextColumn Header="Total Gross" Binding="{Binding TotalGross, StringFormat='N2'}" Width="125" />
-                            <DataGridTextColumn Header="Deductions" Binding="{Binding TotalDeductions, StringFormat='N2'}" Width="120" />
-                            <DataGridTextColumn Header="Net Pay" Binding="{Binding TotalNetPay, StringFormat='N2'}" Width="125" />
+                            <DataGridTextColumn Header="Total Gross (₹)" Binding="{Binding TotalGross, StringFormat='N2'}" Width="125" />
+                            <DataGridTextColumn Header="Deductions (₹)" Binding="{Binding TotalDeductions, StringFormat='N2'}" Width="120" />
+                            <DataGridTextColumn Header="Net Pay (₹)" Binding="{Binding TotalNetPay, StringFormat='N2'}" Width="125" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Row="2" Text="Payroll Review Breakdown (Select a run above to verify PayDays, Deductions &amp; Net Salary before Approving &amp; Generating Payslips)" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Grid.Row="4" Text="Employee-Wise Payroll Breakdown (Edit any unlocked employee or Generate an individual Payslip)" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Margin="0,0,0,4" />
 
-                    <DataGrid Grid.Row="3" ItemsSource="{Binding PayrollDetails}" Style="{StaticResource FluentDataGridStyle}">
+                    <DataGrid Grid.Row="5" ItemsSource="{Binding PayrollDetails}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Code" Binding="{Binding EmployeeCode}" Width="80" />
                             <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="140" />
                             <DataGridTextColumn Header="PayDays" Binding="{Binding PayableDays, StringFormat='0.##'}" Width="65" />
                             <DataGridTextColumn Header="Unpaid" Binding="{Binding UnpaidDays, StringFormat='0.##'}" Width="60" />
-                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossEarnings, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Gross (₹)" Binding="{Binding GrossEarnings, StringFormat='N2'}" Width="95" />
                             <DataGridTextColumn Header="PF" Binding="{Binding PfEmployee, StringFormat='N2'}" Width="70" />
-                            <DataGridTextColumn Header="ESI" Binding="{Binding EsiEmployee, StringFormat='N2'}" Width="65" />
+                            <DataGridTextColumn Header="ESIC" Binding="{Binding EsiEmployee, StringFormat='N2'}" Width="65" />
                             <DataGridTextColumn Header="PT" Binding="{Binding ProfessionalTax, StringFormat='N2'}" Width="60" />
                             <DataGridTextColumn Header="TDS" Binding="{Binding TdsAmount, StringFormat='N2'}" Width="65" />
                             <DataGridTextColumn Header="Loan" Binding="{Binding LoanDeduction, StringFormat='N2'}" Width="70" />
-                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Net Salary (₹)" Binding="{Binding NetSalary, StringFormat='N2'}" Width="100" />
                             <DataGridTemplateColumn Header="Actions (Per Employee)" Width="175">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -194,11 +362,14 @@
                         </StackPanel>
                     </Grid>
 
-                    <WrapPanel Grid.Row="1" Margin="0,0,0,10" Visibility="{Binding CanManagePayslips, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Delete Remark:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-                        <TextBox Width="380" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayslipDeleteRemark, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Enter mandatory remark before deleting a payslip *" Margin="0,0,10,0" />
-                        <TextBlock Text="Duplicate payslips for the same month are blocked. Delete with remark before regenerating." Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
-                    </WrapPanel>
+                    <Border Grid.Row="1" Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
+                            Visibility="{Binding CanManagePayslips, Converter={StaticResource BoolToVis}}">
+                        <WrapPanel>
+                            <TextBlock Text="Delete Remark:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+                            <TextBox Width="380" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding PayslipDeleteRemark, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Enter mandatory remark before deleting a payslip *" Margin="0,0,10,0" />
+                            <TextBlock Text="Duplicate payslips for the same month are blocked. Delete with remark first." Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                    </Border>
 
                     <DataGrid Grid.Row="2" ItemsSource="{Binding Payslips}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
@@ -206,9 +377,9 @@
                             <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160" />
                             <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="60" />
                             <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="60" />
-                            <DataGridTextColumn Header="Gross" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="95" />
-                            <DataGridTextColumn Header="Deductions" Binding="{Binding TotalDeductions, StringFormat='N2'}" Width="95" />
-                            <DataGridTextColumn Header="Net Salary" Binding="{Binding NetSalary, StringFormat='N2'}" Width="100" />
+                            <DataGridTextColumn Header="Gross (₹)" Binding="{Binding GrossSalary, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Deductions (₹)" Binding="{Binding TotalDeductions, StringFormat='N2'}" Width="105" />
+                            <DataGridTextColumn Header="Net Salary (₹)" Binding="{Binding NetSalary, StringFormat='N2'}" Width="105" />
                             <DataGridTextColumn Header="Amount in Words" Binding="{Binding AmountInWords}" Width="*" />
                             <DataGridTemplateColumn Header="Actions" Width="255">
                                 <DataGridTemplateColumn.CellTemplate>
@@ -233,22 +404,24 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <WrapPanel Margin="0,0,0,12">
-                        <ComboBox Width="175" ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}" DisplayMemberPath="FullName" Padding="6,5" Margin="0,0,6,6" />
-                        <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanAmount, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Loan Amount" ToolTip="Principal Amount" Margin="0,0,6,6" />
-                        <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanInterest, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Interest %" ToolTip="Interest %" Margin="0,0,6,6" />
-                        <TextBox Width="90" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanTenure, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Months" ToolTip="Tenure Months" Margin="0,0,8,6" />
-                        <Button Content="+ Create Loan" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateLoanCommand}" Margin="0,0,0,6" />
-                    </WrapPanel>
+                    <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                        <WrapPanel>
+                            <ComboBox Width="175" ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}" DisplayMemberPath="FullName" Padding="6,5" Margin="0,0,8,4" />
+                            <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanAmount, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Loan Amount" ToolTip="Principal Amount" Margin="0,0,8,4" />
+                            <TextBox Width="85" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanInterest, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Interest %" ToolTip="Interest %" Margin="0,0,8,4" />
+                            <TextBox Width="90" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding LoanTenure, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Months" ToolTip="Tenure Months" Margin="0,0,10,4" />
+                            <Button Content="+ Create Loan" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateLoanCommand}" Margin="0,0,0,4" />
+                        </WrapPanel>
+                    </Border>
                     <DataGrid Grid.Row="1" ItemsSource="{Binding Loans}" Style="{StaticResource FluentDataGridStyle}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160" />
                             <DataGridTextColumn Header="Type" Binding="{Binding LoanType}" Width="115" />
-                            <DataGridTextColumn Header="Principal" Binding="{Binding PrincipalAmount, StringFormat='N2'}" Width="105" />
-                            <DataGridTextColumn Header="EMI" Binding="{Binding MonthlyEmi, StringFormat='N2'}" Width="95" />
-                            <DataGridTextColumn Header="Outstanding" Binding="{Binding OutstandingBalance, StringFormat='N2'}" Width="110" />
+                            <DataGridTextColumn Header="Principal (₹)" Binding="{Binding PrincipalAmount, StringFormat='N2'}" Width="105" />
+                            <DataGridTextColumn Header="EMI (₹)" Binding="{Binding MonthlyEmi, StringFormat='N2'}" Width="95" />
+                            <DataGridTextColumn Header="Outstanding (₹)" Binding="{Binding OutstandingBalance, StringFormat='N2'}" Width="110" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
-                            <DataGridTemplateColumn Header="Actions" Width="125">
+                            <DataGridTemplateColumn Header="Actions" Width="135">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Button Content="Approve &amp; Disburse" Style="{StaticResource ActionChipButtonStyle}" Command="{Binding DataContext.DisburseLoanCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
@@ -270,7 +443,7 @@
                         <DataGridTextColumn Header="Effective From" Binding="{Binding EffectiveFrom, StringFormat='dd-MM-yyyy'}" Width="110" />
                         <DataGridTextColumn Header="Emp %" Binding="{Binding EmployeeRatePercent}" Width="75" />
                         <DataGridTextColumn Header="Er %" Binding="{Binding EmployerRatePercent}" Width="75" />
-                        <DataGridTextColumn Header="Wage Ceiling" Binding="{Binding WageCeiling, StringFormat='N2'}" Width="110" />
+                        <DataGridTextColumn Header="Wage Ceiling (₹)" Binding="{Binding WageCeiling, StringFormat='N2'}" Width="120" />
                         <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>

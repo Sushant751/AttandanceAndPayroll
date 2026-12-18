@@ -74,6 +74,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         LoadAttendanceReviewCommand = new AsyncRelayCommand(LoadAttendanceReviewAsync, () => !IsBusy, OnErr);
         ClearAttendanceFilterCommand = new AsyncRelayCommand(async () => { ReviewFilterEmployee = null; await LoadAttendanceReviewAsync(); }, () => !IsBusy, OnErr);
         GoToPayrollRunsCommand = new RelayCommand(() => SelectedTabIndex = 2);
+        SelectStepCommand = new RelayCommand(p => { if (p is string s && int.TryParse(s, out var idx)) SelectedTabIndex = idx; });
         ClearProcessEmployeeCommand = new RelayCommand(() => ProcessFilterEmployee = null);
         SaveSalaryCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, SaveSalaryAsync, onError: OnErr);
         ProcessPayrollCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.PayrollProcess, ProcessPayrollAsync, onError: OnErr);
@@ -109,19 +110,78 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public PayrollRunDto? SelectedRun
     {
         get => _selectedRun;
-        set { if (SetProperty(ref _selectedRun, value) && !_isInitializing) _ = LoadRunDetailsAsync(); }
+        set
+        {
+            if (SetProperty(ref _selectedRun, value))
+            {
+                NotifySelectedRunKpis();
+                if (!_isInitializing) _ = LoadRunDetailsAsync();
+            }
+        }
+    }
+
+    private EmployeeSalaryAssignmentDto? _selectedSalaryAssignment;
+    public EmployeeSalaryAssignmentDto? SelectedSalaryAssignment
+    {
+        get => _selectedSalaryAssignment;
+        set
+        {
+            if (SetProperty(ref _selectedSalaryAssignment, value) && value is not null)
+            {
+                SelectedEmployee = Employees.FirstOrDefault(e => e.EmployeeId == value.EmployeeId) ?? SelectedEmployee;
+                BasicSalary = value.BasicSalary;
+                HraAmount = value.HraAmount;
+                Conveyance = value.ConveyanceAmount;
+                Medical = value.MedicalAllowance;
+                Special = value.SpecialAllowance;
+                IsPfApplicable = value.IsPfApplicable;
+                IsEsiApplicable = value.IsEsiApplicable;
+                IsPtApplicable = value.IsPtApplicable;
+                StateForPt = value.StateForPt ?? string.Empty;
+            }
+        }
     }
 
     public EmployeeListItemDto? SelectedEmployee { get => _selectedEmployee; set => SetProperty(ref _selectedEmployee, value); }
-    public decimal BasicSalary { get => _basicSalary; set => SetProperty(ref _basicSalary, value); }
-    public decimal HraAmount { get => _hraAmount; set => SetProperty(ref _hraAmount, value); }
-    public decimal Conveyance { get => _conveyance; set => SetProperty(ref _conveyance, value); }
-    public decimal Medical { get => _medical; set => SetProperty(ref _medical, value); }
-    public decimal Special { get => _special; set => SetProperty(ref _special, value); }
+    public decimal BasicSalary { get => _basicSalary; set { if (SetProperty(ref _basicSalary, value)) OnPropertyChanged(nameof(PreviewMonthlyGross)); } }
+    public decimal HraAmount { get => _hraAmount; set { if (SetProperty(ref _hraAmount, value)) OnPropertyChanged(nameof(PreviewMonthlyGross)); } }
+    public decimal Conveyance { get => _conveyance; set { if (SetProperty(ref _conveyance, value)) OnPropertyChanged(nameof(PreviewMonthlyGross)); } }
+    public decimal Medical { get => _medical; set { if (SetProperty(ref _medical, value)) OnPropertyChanged(nameof(PreviewMonthlyGross)); } }
+    public decimal Special { get => _special; set { if (SetProperty(ref _special, value)) OnPropertyChanged(nameof(PreviewMonthlyGross)); } }
+    public decimal PreviewMonthlyGross => BasicSalary + HraAmount + Conveyance + Medical + Special;
     public bool IsPfApplicable { get => _isPfApplicable; set => SetProperty(ref _isPfApplicable, value); }
     public bool IsEsiApplicable { get => _isEsiApplicable; set => SetProperty(ref _isEsiApplicable, value); }
     public bool IsPtApplicable { get => _isPtApplicable; set => SetProperty(ref _isPtApplicable, value); }
     public string StateForPt { get => _stateForPt; set => SetProperty(ref _stateForPt, value); }
+
+    // Attendance Review KPI Cards
+    private int _reviewPresentCount;
+    private int _reviewHalfDayCount;
+    private int _reviewLeaveCount;
+    private int _reviewAbsentCount;
+    private int _reviewMissingCount;
+    public int ReviewPresentCount { get => _reviewPresentCount; private set => SetProperty(ref _reviewPresentCount, value); }
+    public int ReviewHalfDayCount { get => _reviewHalfDayCount; private set => SetProperty(ref _reviewHalfDayCount, value); }
+    public int ReviewLeaveCount { get => _reviewLeaveCount; private set => SetProperty(ref _reviewLeaveCount, value); }
+    public int ReviewAbsentCount { get => _reviewAbsentCount; private set => SetProperty(ref _reviewAbsentCount, value); }
+    public int ReviewMissingCount { get => _reviewMissingCount; private set => SetProperty(ref _reviewMissingCount, value); }
+
+    // Selected Run KPI Cards
+    public int SelectedRunEmployees => SelectedRun?.TotalEmployees ?? 0;
+    public decimal SelectedRunGross => SelectedRun?.TotalGross ?? 0m;
+    public decimal SelectedRunDeductions => SelectedRun?.TotalDeductions ?? 0m;
+    public decimal SelectedRunNet => SelectedRun?.TotalNetPay ?? 0m;
+    public string SelectedRunStatus => SelectedRun?.Status.ToString() ?? "No Run Selected";
+    public string SalaryCountSummary => $"{SalaryAssignments.Count} configured";
+
+    private void NotifySelectedRunKpis()
+    {
+        OnPropertyChanged(nameof(SelectedRunEmployees));
+        OnPropertyChanged(nameof(SelectedRunGross));
+        OnPropertyChanged(nameof(SelectedRunDeductions));
+        OnPropertyChanged(nameof(SelectedRunNet));
+        OnPropertyChanged(nameof(SelectedRunStatus));
+    }
 
     public decimal LoanAmount { get => _loanAmount; set => SetProperty(ref _loanAmount, value); }
     public decimal LoanInterest { get => _loanInterest; set => SetProperty(ref _loanInterest, value); }
@@ -142,6 +202,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand LoadAttendanceReviewCommand { get; }
     public ICommand ClearAttendanceFilterCommand { get; }
     public ICommand GoToPayrollRunsCommand { get; }
+    public ICommand SelectStepCommand { get; }
     public ICommand ClearProcessEmployeeCommand { get; }
     public ICommand SaveSalaryCommand { get; }
     public ICommand ProcessPayrollCommand { get; }
@@ -178,6 +239,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
 
             SalaryAssignments.Clear();
             try { foreach (var s in await _payrollService.GetSalaryAssignmentsAsync(uid)) SalaryAssignments.Add(s); } catch { }
+            OnPropertyChanged(nameof(SalaryCountSummary));
 
             var previousRunId = SelectedRun?.PayrollRunId;
             PayrollRuns.Clear();
@@ -225,13 +287,13 @@ public sealed class PayrollLoansViewModel : BaseViewModel
 
             foreach (var rec in list) ReviewAttendanceRecords.Add(rec);
 
-            var present = list.Count(r => r.Status == AttendanceStatus.Present);
-            var half = list.Count(r => r.Status == AttendanceStatus.HalfDay);
-            var leave = list.Count(r => r.Status == AttendanceStatus.Leave);
-            var absent = list.Count(r => r.Status == AttendanceStatus.Absent);
-            var missing = list.Count(r => r.IsMissingPunch);
+            ReviewPresentCount = list.Count(r => r.Status == AttendanceStatus.Present);
+            ReviewHalfDayCount = list.Count(r => r.Status == AttendanceStatus.HalfDay);
+            ReviewLeaveCount = list.Count(r => r.Status == AttendanceStatus.Leave);
+            ReviewAbsentCount = list.Count(r => r.Status == AttendanceStatus.Absent);
+            ReviewMissingCount = list.Count(r => r.IsMissingPunch);
             var scope = ReviewFilterEmployee is null ? "All Employees" : ReviewFilterEmployee.FullName;
-            AttendanceReviewSummary = $"{from:MMMM yyyy} ({scope})  •  Records: {list.Count}  •  Present: {present}  •  Half-Day: {half}  •  Leave: {leave}  •  Absent: {absent}  •  Missing Punches: {missing}";
+            AttendanceReviewSummary = $"{from:MMMM yyyy} ({scope})  •  Total Daily Records: {list.Count}";
         }
         catch (Exception ex)
         {
