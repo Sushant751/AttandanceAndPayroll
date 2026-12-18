@@ -50,6 +50,20 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     private string _payslipDeleteRemark = string.Empty;
     private int _payslipFilterYear = IndiaTime.Today.Year;
 
+    // Statutory Config Editor
+    private StatutoryConfigDto? _selectedStatutoryConfig;
+    private Guid _statConfigId = Guid.Empty;
+    private string _statConfigType = "EPF";
+    private string _statStateCode = "ALL";
+    private string _statVersionLabel = string.Empty;
+    private DateTime _statEffectiveFrom = new(IndiaTime.Today.Year, 4, 1);
+    private decimal _statEmpPercent;
+    private decimal _statErPercent;
+    private decimal _statWageCeiling;
+    private string _statSlabsJson = "[]";
+    private string _statNotes = string.Empty;
+    private bool _statIsActive = true;
+
     public PayrollLoansViewModel(
         IPayrollService payrollService,
         IAttendanceService attendanceService,
@@ -91,6 +105,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         NextPayslipYearCommand = new AsyncRelayCommand(async () => { PayslipFilterYear++; await ReloadPayslipsAsync(); }, () => !IsBusy, OnErr);
         CreateLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanAdd, CreateLoanAsync, onError: OnErr);
         DisburseLoanCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.LoanApprove, DisburseLoanAsync, onError: OnErr);
+        SaveStatutoryConfigCommand = new AuthorizedAsyncRelayCommand(_session, PermissionCodes.StatutoryConfigure, SaveStatutoryConfigAsync, onError: OnErr);
+        NewStatutoryConfigCommand = new RelayCommand(ResetStatutoryEditor);
     }
 
     public ObservableCollection<EmployeeListItemDto> Employees { get; } = new();
@@ -195,6 +211,40 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public bool CanViewPayroll => HasPerm(PermissionCodes.PayrollView);
     public bool CanViewLoans => HasPerm(PermissionCodes.LoanView);
     public bool CanManagePayslips => HasPerm(PermissionCodes.PayslipGenerate);
+    public bool CanConfigureStatutory => HasPerm(PermissionCodes.StatutoryConfigure);
+
+    public IReadOnlyList<string> StatutoryTypes { get; } = ["EPF", "ESI", "PT", "TDS", "LWF"];
+    public StatutoryConfigDto? SelectedStatutoryConfig
+    {
+        get => _selectedStatutoryConfig;
+        set
+        {
+            if (SetProperty(ref _selectedStatutoryConfig, value) && value is not null)
+            {
+                _statConfigId = value.ConfigId;
+                StatConfigType = value.ConfigType;
+                StatStateCode = value.StateCode;
+                StatVersionLabel = value.VersionLabel;
+                StatEffectiveFrom = value.EffectiveFrom;
+                StatEmpPercent = value.EmployeeRatePercent;
+                StatErPercent = value.EmployerRatePercent;
+                StatWageCeiling = value.WageCeiling;
+                StatSlabsJson = value.SlabsJson;
+                StatNotes = value.Notes ?? string.Empty;
+                StatIsActive = value.IsActive;
+            }
+        }
+    }
+    public string StatConfigType { get => _statConfigType; set => SetProperty(ref _statConfigType, value); }
+    public string StatStateCode { get => _statStateCode; set => SetProperty(ref _statStateCode, value); }
+    public string StatVersionLabel { get => _statVersionLabel; set => SetProperty(ref _statVersionLabel, value); }
+    public DateTime StatEffectiveFrom { get => _statEffectiveFrom; set => SetProperty(ref _statEffectiveFrom, value); }
+    public decimal StatEmpPercent { get => _statEmpPercent; set => SetProperty(ref _statEmpPercent, value); }
+    public decimal StatErPercent { get => _statErPercent; set => SetProperty(ref _statErPercent, value); }
+    public decimal StatWageCeiling { get => _statWageCeiling; set => SetProperty(ref _statWageCeiling, value); }
+    public string StatSlabsJson { get => _statSlabsJson; set => SetProperty(ref _statSlabsJson, value); }
+    public string StatNotes { get => _statNotes; set => SetProperty(ref _statNotes, value); }
+    public bool StatIsActive { get => _statIsActive; set => SetProperty(ref _statIsActive, value); }
     private bool HasPerm(string code) => _session.CurrentUser is { } u && (u.IsDeveloperAdmin || u.Permissions.Contains(code));
 
     public ICommand RefreshCommand { get; }
@@ -219,6 +269,8 @@ public sealed class PayrollLoansViewModel : BaseViewModel
     public ICommand NextPayslipYearCommand { get; }
     public ICommand CreateLoanCommand { get; }
     public ICommand DisburseLoanCommand { get; }
+    public ICommand SaveStatutoryConfigCommand { get; }
+    public ICommand NewStatutoryConfigCommand { get; }
 
     public override async Task InitializeAsync()
     {
@@ -231,6 +283,7 @@ public sealed class PayrollLoansViewModel : BaseViewModel
             OnPropertyChanged(nameof(CanViewPayroll));
             OnPropertyChanged(nameof(CanViewLoans));
             OnPropertyChanged(nameof(CanManagePayslips));
+            OnPropertyChanged(nameof(CanConfigureStatutory));
             if (!CanViewPayroll) SelectedTabIndex = 3;
             else if (SelectedTabIndex == 0 && SalaryAssignments.Count > 0) SelectedTabIndex = 2;
 
@@ -481,6 +534,37 @@ public sealed class PayrollLoansViewModel : BaseViewModel
         if (param is not EmployeeLoanDto loan) return;
         await _loanService.ApproveAndDisburseLoanAsync(RequireCurrentUserId(_session), loan.LoanId);
         _notifications.ShowSuccess("Loan approved and disbursed.");
+        await InitializeAsync();
+    }
+
+    private void ResetStatutoryEditor()
+    {
+        SelectedStatutoryConfig = null;
+        _statConfigId = Guid.Empty;
+        StatConfigType = "EPF";
+        StatStateCode = "ALL";
+        StatVersionLabel = string.Empty;
+        StatEffectiveFrom = new DateTime(IndiaTime.Today.Year, 4, 1);
+        StatEmpPercent = 0m;
+        StatErPercent = 0m;
+        StatWageCeiling = 0m;
+        StatSlabsJson = "[]";
+        StatNotes = string.Empty;
+        StatIsActive = true;
+    }
+
+    private async Task SaveStatutoryConfigAsync()
+    {
+        if (string.IsNullOrWhiteSpace(StatConfigType) || string.IsNullOrWhiteSpace(StatVersionLabel))
+        {
+            _notifications.ShowWarning("Statutory Type and Version Label are required.");
+            return;
+        }
+
+        var saved = await _payrollService.SaveStatutoryConfigAsync(RequireCurrentUserId(_session), new StatutoryConfigDto(
+            _statConfigId, StatConfigType, StatStateCode, StatVersionLabel, StatEffectiveFrom, null,
+            StatEmpPercent, StatErPercent, StatWageCeiling, StatSlabsJson, StatNotes, StatIsActive));
+        _notifications.ShowSuccess($"Saved statutory configuration '{saved.ConfigType} ({saved.VersionLabel})'.");
         await InitializeAsync();
     }
 

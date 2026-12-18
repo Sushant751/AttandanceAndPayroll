@@ -435,18 +435,88 @@
 
             <!-- INDIA STATUTORY -->
             <TabItem Header="6. Statutory Config" Padding="14,8" Visibility="{Binding CanViewPayroll, Converter={StaticResource BoolToVis}}">
-                <DataGrid Margin="14" ItemsSource="{Binding StatutoryConfigs}" Style="{StaticResource FluentDataGridStyle}">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Type" Binding="{Binding ConfigType}" Width="80" />
-                        <DataGridTextColumn Header="State" Binding="{Binding StateCode}" Width="110" />
-                        <DataGridTextColumn Header="Version" Binding="{Binding VersionLabel}" Width="160" />
-                        <DataGridTextColumn Header="Effective From" Binding="{Binding EffectiveFrom, StringFormat='dd-MM-yyyy'}" Width="110" />
-                        <DataGridTextColumn Header="Emp %" Binding="{Binding EmployeeRatePercent}" Width="75" />
-                        <DataGridTextColumn Header="Er %" Binding="{Binding EmployerRatePercent}" Width="75" />
-                        <DataGridTextColumn Header="Wage Ceiling (₹)" Binding="{Binding WageCeiling, StringFormat='N2'}" Width="120" />
-                        <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" />
-                    </DataGrid.Columns>
-                </DataGrid>
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Statutory Config Editor (Super Admin / STATUTORY.CONFIGURE permission) -->
+                    <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12"
+                            Visibility="{Binding CanConfigureStatutory, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Edit or Add India Statutory Configuration (Click any row below to edit)" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="+ New Config" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewStatutoryConfigCommand}" Padding="10,5" Margin="0,0,8,0" />
+                                    <Button Content="Save Statutory Config" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveStatutoryConfigCommand}" Padding="12,5" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Type" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <ComboBox Width="90" ItemsSource="{Binding StatutoryTypes}" SelectedItem="{Binding StatConfigType}" Padding="6,5" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="State" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="115" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatStateCode, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="ALL / State" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Version Label *" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="170" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatVersionLabel, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="e.g. FY 2026-27 EPF" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Effective From" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <DatePicker SelectedDate="{Binding StatEffectiveFrom}" Width="120" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Emp %" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="70" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatEmpPercent, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="12" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Employer %" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="75" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatErPercent, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="12" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,8,4">
+                                    <TextBlock Text="Wage Ceiling (₹)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Width="105" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatWageCeiling, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="15000" />
+                                </StackPanel>
+                                <CheckBox Content="Active" IsChecked="{Binding StatIsActive}" VerticalAlignment="Bottom" Margin="4,0,0,8" />
+                            </WrapPanel>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Notes" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatNotes, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="Compliance notes or law reference" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Slabs JSON (for PT / TDS)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,2" />
+                                    <TextBox Style="{StaticResource FluentTextBoxStyle}" Text="{Binding StatSlabsJson, UpdateSourceTrigger=PropertyChanged}" behaviors:PlaceholderHelper.Placeholder="[]" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding StatutoryConfigs}" SelectedItem="{Binding SelectedStatutoryConfig}" Style="{StaticResource FluentDataGridStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Type" Binding="{Binding ConfigType}" Width="75" />
+                            <DataGridTextColumn Header="State" Binding="{Binding StateCode}" Width="105" />
+                            <DataGridTextColumn Header="Version" Binding="{Binding VersionLabel}" Width="155" />
+                            <DataGridTextColumn Header="Effective From" Binding="{Binding EffectiveFrom, StringFormat='dd-MM-yyyy'}" Width="105" />
+                            <DataGridTextColumn Header="Emp %" Binding="{Binding EmployeeRatePercent}" Width="70" />
+                            <DataGridTextColumn Header="Er %" Binding="{Binding EmployerRatePercent}" Width="70" />
+                            <DataGridTextColumn Header="Wage Ceiling (₹)" Binding="{Binding WageCeiling, StringFormat='N2'}" Width="115" />
+                            <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="60" />
+                            <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
             </TabItem>
         </TabControl>
     </Grid>
