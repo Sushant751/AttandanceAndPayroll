@@ -75,6 +75,8 @@ public sealed class OrganizationViewModel : BaseViewModel
     public string DesigCode { get => _desigCode; set => SetProperty(ref _desigCode, value); }
     public string DesigGrade { get => _desigGrade; set => SetProperty(ref _desigGrade, value); }
 
+    public bool IsSuperAdmin => _session.CurrentUser?.IsDeveloperAdmin == true;
+
     public ICommand RefreshCommand { get; }
     public ICommand AddCompanyCommand { get; }
     public ICommand AddBranchCommand { get; }
@@ -88,6 +90,7 @@ public sealed class OrganizationViewModel : BaseViewModel
         try
         {
             var uid = RequireCurrentUserId(_session);
+            OnPropertyChanged(nameof(IsSuperAdmin));
             Companies.Clear();
             foreach (var c in await _orgService.GetCompaniesAsync(uid)) Companies.Add(c);
             SelectedCompany ??= Companies.FirstOrDefault();
