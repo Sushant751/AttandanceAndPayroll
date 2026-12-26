@@ -4,6 +4,7 @@ using AttendancePayroll.Domain.Constants;
 using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -24,7 +25,11 @@ public sealed class OrganizationService : IOrganizationService
     public async Task<IReadOnlyList<CompanyDto>> GetCompaniesAsync(Guid actingUserId, CancellationToken ct = default)
     {
         await EnsureAnyOrgReadAsync(actingUserId, ct);
-        return await _db.Companies.AsNoTracking()
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
+        var q = _db.Companies.AsNoTracking().AsQueryable();
+        if (scope.HasValue) q = q.Where(c => c.CompanyId == scope.Value);
+
+        return await q
             .OrderBy(c => c.CompanyName)
             .Select(c => new CompanyDto(
                 c.CompanyId, c.CompanyName, c.CompanyCode, c.RegistrationNumber,
@@ -37,6 +42,10 @@ public sealed class OrganizationService : IOrganizationService
     {
         var isNew = !request.CompanyId.HasValue || request.CompanyId.Value == Guid.Empty;
         await _permissions.EnsurePermissionAsync(actingUserId, isNew ? PermissionCodes.CompanyAdd : PermissionCodes.CompanyEdit, ct);
+        if (isNew)
+            await CompanyScopeHelper.EnsureSuperAdminAsync(_db, actingUserId, "create new organizations", ct);
+        else
+            await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, request.CompanyId!.Value, ct);
 
         if (string.IsNullOrWhiteSpace(request.CompanyName) || string.IsNullOrWhiteSpace(request.CompanyCode))
             throw new ValidationException("Company Name and Company Code are required.");
@@ -95,9 +104,10 @@ public sealed class OrganizationService : IOrganizationService
     public async Task<IReadOnlyList<BranchDto>> GetBranchesAsync(Guid actingUserId, Guid? companyId = null, CancellationToken ct = default)
     {
         await EnsureAnyOrgReadAsync(actingUserId, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.Branches.AsNoTracking().Include(b => b.Company).AsQueryable();
-        if (companyId.HasValue && companyId.Value != Guid.Empty)
-            q = q.Where(b => b.CompanyId == companyId.Value);
+        if (scope.HasValue) q = q.Where(b => b.CompanyId == scope.Value);
+        else if (companyId.HasValue && companyId.Value != Guid.Empty) q = q.Where(b => b.CompanyId == companyId.Value);
 
         return await q.OrderBy(b => b.BranchName)
             .Select(b => new BranchDto(
@@ -110,6 +120,7 @@ public sealed class OrganizationService : IOrganizationService
     {
         var isNew = !request.BranchId.HasValue || request.BranchId.Value == Guid.Empty;
         await _permissions.EnsurePermissionAsync(actingUserId, isNew ? PermissionCodes.BranchAdd : PermissionCodes.BranchEdit, ct);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, request.CompanyId, ct);
 
         if (string.IsNullOrWhiteSpace(request.BranchName) || string.IsNullOrWhiteSpace(request.BranchCode))
             throw new ValidationException("Branch Name and Branch Code are required.");
@@ -156,7 +167,9 @@ public sealed class OrganizationService : IOrganizationService
     public async Task<IReadOnlyList<DepartmentDto>> GetDepartmentsAsync(Guid actingUserId, Guid? branchId = null, CancellationToken ct = default)
     {
         await EnsureAnyOrgReadAsync(actingUserId, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.Departments.AsNoTracking().Include(d => d.Branch).AsQueryable();
+        if (scope.HasValue) q = q.Where(d => d.Branch.CompanyId == scope.Value);
         if (branchId.HasValue && branchId.Value != Guid.Empty)
             q = q.Where(d => d.BranchId == branchId.Value);
 
@@ -169,6 +182,9 @@ public sealed class OrganizationService : IOrganizationService
     {
         var isNew = !request.DepartmentId.HasValue || request.DepartmentId.Value == Guid.Empty;
         await _permissions.EnsurePermissionAsync(actingUserId, isNew ? PermissionCodes.DepartmentAdd : PermissionCodes.DepartmentEdit, ct);
+        var branchCompanyId = await _db.Branches.AsNoTracking().Where(b => b.BranchId == request.BranchId).Select(b => (Guid?)b.CompanyId).FirstOrDefaultAsync(ct)
+            ?? throw new EntityNotFoundException(nameof(Branch), request.BranchId);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, branchCompanyId, ct);
 
         if (string.IsNullOrWhiteSpace(request.DepartmentName) || string.IsNullOrWhiteSpace(request.DepartmentCode))
             throw new ValidationException("Department Name and Code are required.");
@@ -207,7 +223,9 @@ public sealed class OrganizationService : IOrganizationService
     public async Task<IReadOnlyList<DesignationDto>> GetDesignationsAsync(Guid actingUserId, Guid? departmentId = null, CancellationToken ct = default)
     {
         await EnsureAnyOrgReadAsync(actingUserId, ct);
-        var q = _db.Designations.AsNoTracking().Include(d => d.Department).AsQueryable();
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
+        var q = _db.Designations.AsNoTracking().Include(d => d.Department).ThenInclude(dep => dep.Branch).AsQueryable();
+        if (scope.HasValue) q = q.Where(d => d.Department.Branch.CompanyId == scope.Value);
         if (departmentId.HasValue && departmentId.Value != Guid.Empty)
             q = q.Where(d => d.DepartmentId == departmentId.Value);
 
@@ -220,6 +238,9 @@ public sealed class OrganizationService : IOrganizationService
     {
         var isNew = !request.DesignationId.HasValue || request.DesignationId.Value == Guid.Empty;
         await _permissions.EnsurePermissionAsync(actingUserId, isNew ? PermissionCodes.DesignationAdd : PermissionCodes.DesignationEdit, ct);
+        var deptCompanyId = await _db.Departments.AsNoTracking().Where(d => d.DepartmentId == request.DepartmentId).Select(d => (Guid?)d.Branch.CompanyId).FirstOrDefaultAsync(ct)
+            ?? throw new EntityNotFoundException(nameof(Department), request.DepartmentId);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, deptCompanyId, ct);
 
         if (string.IsNullOrWhiteSpace(request.DesignationName) || string.IsNullOrWhiteSpace(request.DesignationCode))
             throw new ValidationException("Designation Name and Code are required.");

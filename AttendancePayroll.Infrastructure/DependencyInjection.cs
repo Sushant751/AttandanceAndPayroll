@@ -24,6 +24,7 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsAssembly(typeof(AttendancePayrollDbContext).Assembly.FullName);
+                sql.CommandTimeout(120);
                 sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
             });
             options.ConfigureWarnings(w => w.Log(RelationalEventId.PendingModelChangesWarning));

@@ -5,6 +5,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -37,6 +38,7 @@ public sealed class AttendanceAndOvertimeService : IAttendanceService, IOvertime
 
         var emp = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == request.EmployeeId && !e.IsDeleted, ct)
             ?? throw new EntityNotFoundException(nameof(Employee), request.EmployeeId);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, emp.CompanyId, ct);
 
         var punchUtc = request.PunchTimeUtc.Kind == DateTimeKind.Utc
             ? request.PunchTimeUtc
@@ -306,7 +308,9 @@ public sealed class AttendanceAndOvertimeService : IAttendanceService, IOvertime
     public async Task<int> ProcessDateRangeAsync(Guid actingUserId, DateTime fromDate, DateTime toDate, Guid? branchId = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.AttendanceEdit, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.Employees.AsNoTracking().Where(e => !e.IsDeleted && e.EmploymentStatus == EmploymentStatus.Active);
+        if (scope.HasValue) q = q.Where(e => e.CompanyId == scope.Value);
         if (branchId.HasValue && branchId.Value != Guid.Empty) q = q.Where(e => e.BranchId == branchId.Value);
 
         var empIds = await q.Select(e => e.EmployeeId).ToListAsync(ct);
@@ -339,11 +343,13 @@ public sealed class AttendanceAndOvertimeService : IAttendanceService, IOvertime
             employeeId = myEmpId.Value;
         }
 
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.AttendanceRecords.AsNoTracking()
             .Include(r => r.Employee)
             .Include(r => r.Shift)
             .Where(r => r.AttendanceDate >= fromDate.Date && r.AttendanceDate <= toDate.Date);
 
+        if (scope.HasValue) q = q.Where(r => r.Employee.CompanyId == scope.Value);
         if (employeeId.HasValue && employeeId.Value != Guid.Empty) q = q.Where(r => r.EmployeeId == employeeId.Value);
         if (branchId.HasValue && branchId.Value != Guid.Empty) q = q.Where(r => r.Employee.BranchId == branchId.Value);
 
@@ -606,7 +612,9 @@ public sealed class AttendanceAndOvertimeService : IAttendanceService, IOvertime
     public async Task<IReadOnlyList<OvertimeRecordDto>> GetOvertimeRecordsAsync(Guid actingUserId, DateTime? fromDate = null, DateTime? toDate = null, ApprovalStatus? status = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.OvertimeView, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.OvertimeRecords.AsNoTracking().Include(o => o.Employee).AsQueryable();
+        if (scope.HasValue) q = q.Where(o => o.Employee.CompanyId == scope.Value);
         if (fromDate.HasValue) q = q.Where(o => o.OvertimeDate >= fromDate.Value.Date);
         if (toDate.HasValue) q = q.Where(o => o.OvertimeDate <= toDate.Value.Date);
         if (status.HasValue) q = q.Where(o => o.ApprovalStatus == status.Value);

@@ -9,6 +9,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -209,7 +210,9 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
             employeeId = myEmpId.Value;
         }
 
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.Payslips.AsNoTracking().Include(p => p.Employee).AsQueryable();
+        if (scope.HasValue) q = q.Where(p => p.Employee.CompanyId == scope.Value);
         if (employeeId.HasValue && employeeId.Value != Guid.Empty) q = q.Where(p => p.EmployeeId == employeeId.Value);
         if (year.HasValue) q = q.Where(p => p.Year == year.Value);
         if (month.HasValue) q = q.Where(p => p.Month == month.Value);
@@ -234,6 +237,7 @@ public sealed class PayslipAndReportingService : IPayslipService, IReportingServ
             .FirstOrDefaultAsync(p => p.PayslipId == payslipId, ct)
             ?? throw new EntityNotFoundException(nameof(Payslip), payslipId);
 
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, ps.Employee.CompanyId, ct);
         var canViewAll = await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayrollView)
             || await _permissions.HasPermissionAsync(actingUserId, PermissionCodes.PayslipGenerate);
         if (!canViewAll && ps.Employee.UserId != actingUserId)

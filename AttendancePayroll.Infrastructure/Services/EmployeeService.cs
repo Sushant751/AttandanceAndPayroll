@@ -5,6 +5,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -46,12 +47,17 @@ public sealed class EmployeeService : IEmployeeService
         if (!canReadAll && !canReadSelfOnly)
             throw new UnauthorizedOperationException("Access denied. Missing permission to view employees.", PermissionCodes.EmployeeView);
 
+        var companyScope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
+
         var q = _db.Employees.AsNoTracking()
             .Include(e => e.Company)
             .Include(e => e.Branch)
             .Include(e => e.Department)
             .Include(e => e.Designation)
             .Where(e => !e.IsDeleted);
+
+        if (companyScope.HasValue)
+            q = q.Where(e => e.CompanyId == companyScope.Value);
 
         if (canReadSelfOnly)
             q = q.Where(e => e.UserId == actingUserId);
@@ -104,6 +110,8 @@ public sealed class EmployeeService : IEmployeeService
             .FirstOrDefaultAsync(e => e.EmployeeId == employeeId && !e.IsDeleted, ct)
             ?? throw new EntityNotFoundException(nameof(Employee), employeeId);
 
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, emp.CompanyId, ct);
+
         return MapProfile(emp, canSeeSensitive);
     }
 
@@ -111,6 +119,7 @@ public sealed class EmployeeService : IEmployeeService
     {
         var isNew = !request.EmployeeId.HasValue || request.EmployeeId.Value == Guid.Empty;
         await _permissions.EnsurePermissionAsync(actingUserId, isNew ? PermissionCodes.EmployeeAdd : PermissionCodes.EmployeeEdit, ct);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, request.CompanyId, ct);
 
         if (string.IsNullOrWhiteSpace(request.EmployeeCode) || string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
             throw new ValidationException("Employee Code, First Name, and Last Name are required.");

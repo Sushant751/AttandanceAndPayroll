@@ -5,6 +5,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -25,8 +26,11 @@ public sealed class ShiftService : IShiftService
     public async Task<IReadOnlyList<ShiftDefinitionDto>> GetShiftsAsync(Guid actingUserId, Guid? companyId = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.ShiftView, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.ShiftDefinitions.AsNoTracking().AsQueryable();
-        if (companyId.HasValue && companyId.Value != Guid.Empty)
+        if (scope.HasValue)
+            q = q.Where(s => s.CompanyId == scope.Value);
+        else if (companyId.HasValue && companyId.Value != Guid.Empty)
             q = q.Where(s => s.CompanyId == companyId.Value);
 
         return await q.OrderBy(s => s.ShiftName)

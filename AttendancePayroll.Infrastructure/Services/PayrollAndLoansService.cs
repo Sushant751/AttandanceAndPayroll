@@ -6,6 +6,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -38,7 +39,9 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
     public async Task<IReadOnlyList<EmployeeSalaryAssignmentDto>> GetSalaryAssignmentsAsync(Guid actingUserId, Guid? employeeId = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollView, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.EmployeeSalaryAssignments.AsNoTracking().Include(a => a.Employee).Where(a => a.IsActive);
+        if (scope.HasValue) q = q.Where(a => a.Employee.CompanyId == scope.Value);
         if (employeeId.HasValue && employeeId.Value != Guid.Empty) q = q.Where(a => a.EmployeeId == employeeId.Value);
 
         var rows = await q.OrderBy(a => a.Employee.EmployeeCode).ThenByDescending(a => a.EffectiveFrom).ToListAsync(ct);
@@ -56,6 +59,7 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
 
         var emp = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == request.EmployeeId && !e.IsDeleted, ct)
             ?? throw new EntityNotFoundException(nameof(Employee), request.EmployeeId);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, emp.CompanyId, ct);
 
         // Close previous active assignments cleanly for effective-date revision history
         var previous = await _db.EmployeeSalaryAssignments
@@ -166,7 +170,9 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
     public async Task<IReadOnlyList<PayrollRunDto>> GetPayrollRunsAsync(Guid actingUserId, int? year = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollView, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.PayrollRuns.AsNoTracking().Include(r => r.Company).Include(r => r.Branch).AsQueryable();
+        if (scope.HasValue) q = q.Where(r => r.CompanyId == scope.Value);
         if (year.HasValue) q = q.Where(r => r.Year == year.Value);
 
         return await q.OrderByDescending(r => r.Year).ThenByDescending(r => r.Month).ThenByDescending(r => r.ProcessedAtUtc)
@@ -211,6 +217,7 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
         Guid? employeeId = null, bool replaceExistingUnlocked = false, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.PayrollProcess, ct);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, companyId, ct);
 
         // Guard: do not process if period is locked (for single employee, check only if THAT employee is locked)
         var lockedRun = employeeId.HasValue && employeeId.Value != Guid.Empty
@@ -810,6 +817,7 @@ public sealed class PayrollAndLoansService : IPayrollService, ILoanService
 
         var emp = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == request.EmployeeId && !e.IsDeleted, ct)
             ?? throw new EntityNotFoundException(nameof(Employee), request.EmployeeId);
+        await CompanyScopeHelper.EnsureSameCompanyAsync(_db, actingUserId, emp.CompanyId, ct);
 
         var totalInterest = RoundMoney(request.PrincipalAmount * (request.AnnualInterestRatePercent / 100m) * (request.TenureMonths / 12m));
         var totalPayable = RoundMoney(request.PrincipalAmount + totalInterest);

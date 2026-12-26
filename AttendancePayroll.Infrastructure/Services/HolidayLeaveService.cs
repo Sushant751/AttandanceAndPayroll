@@ -5,6 +5,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -34,7 +35,9 @@ public sealed class HolidayLeaveService : IHolidayLeaveService
     public async Task<IReadOnlyList<HolidayCalendarDto>> GetCalendarsAsync(Guid actingUserId, int? year = null, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.HolidayView, ct);
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.HolidayCalendars.AsNoTracking().Include(c => c.Branch).Include(c => c.Holidays).AsQueryable();
+        if (scope.HasValue) q = q.Where(c => c.CompanyId == scope.Value);
         if (year.HasValue) q = q.Where(c => c.Year == year.Value);
 
         return await q.OrderByDescending(c => c.Year).ThenBy(c => c.CalendarName)
@@ -198,7 +201,9 @@ public sealed class HolidayLeaveService : IHolidayLeaveService
             employeeId = myEmpId.Value;
         }
 
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
         var q = _db.LeaveApplications.AsNoTracking().Include(a => a.Employee).Include(a => a.LeaveType).AsQueryable();
+        if (scope.HasValue) q = q.Where(a => a.Employee.CompanyId == scope.Value);
         if (employeeId.HasValue && employeeId.Value != Guid.Empty) q = q.Where(a => a.EmployeeId == employeeId.Value);
         if (status.HasValue) q = q.Where(a => a.Status == status.Value);
 

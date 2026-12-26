@@ -5,6 +5,7 @@ using AttendancePayroll.Domain.Entities;
 using AttendancePayroll.Domain.Enums;
 using AttendancePayroll.Domain.Exceptions;
 using AttendancePayroll.Infrastructure.Data;
+using AttendancePayroll.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace AttendancePayroll.Infrastructure.Services;
@@ -40,7 +41,10 @@ public sealed class BiometricService : IBiometricService
     public async Task<IReadOnlyList<BiometricDeviceDto>> GetDevicesAsync(Guid actingUserId, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.BiometricView, ct);
-        return await _db.BiometricDevices.AsNoTracking().Include(d => d.Branch)
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
+        var q = _db.BiometricDevices.AsNoTracking().Include(d => d.Branch).AsQueryable();
+        if (scope.HasValue) q = q.Where(d => d.Branch.CompanyId == scope.Value);
+        return await q
             .OrderBy(d => d.DeviceName)
             .Select(d => new BiometricDeviceDto(
                 d.DeviceId, d.DeviceName, d.Manufacturer, d.Model, d.SerialNumber,
@@ -295,7 +299,9 @@ public sealed class BiometricService : IBiometricService
     public async Task<IReadOnlyList<BiometricSyncResultDto>> GetSyncLogsAsync(Guid actingUserId, Guid? deviceId = null, int take = 50, CancellationToken ct = default)
     {
         await _permissions.EnsurePermissionAsync(actingUserId, PermissionCodes.BiometricView, ct);
-        var q = _db.BiometricSyncLogs.AsNoTracking().Include(s => s.Device).AsQueryable();
+        var scope = await CompanyScopeHelper.ResolveCompanyIdAsync(_db, actingUserId, ct);
+        var q = _db.BiometricSyncLogs.AsNoTracking().Include(s => s.Device).ThenInclude(d => d.Branch).AsQueryable();
+        if (scope.HasValue) q = q.Where(s => s.Device.Branch.CompanyId == scope.Value);
         if (deviceId.HasValue && deviceId.Value != Guid.Empty) q = q.Where(s => s.DeviceId == deviceId.Value);
 
         return await q.OrderByDescending(s => s.StartedAtUtc).Take(take)
